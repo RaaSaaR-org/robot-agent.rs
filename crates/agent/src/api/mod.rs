@@ -18,6 +18,7 @@ use axum::{
     routing::{get, post},
     Router,
 };
+use robot_agent_api::types::AgentCard;
 
 use crate::config::Config;
 use crate::embodiment::Embodiment;
@@ -40,6 +41,7 @@ pub struct AppState {
     pub commands: CommandLog,
     pub tasks: TaskQueue,
     pub safety_state: SafetyState,
+    pub agent_card: Arc<AgentCard>,
 }
 
 impl AppState {
@@ -50,6 +52,7 @@ impl AppState {
         hardware: HardwareClient,
         telemetry: Telemetry,
     ) -> Self {
+        let agent_card = agent_card::build(&config);
         Self {
             config: Arc::new(config),
             state,
@@ -59,6 +62,7 @@ impl AppState {
             commands: CommandLog::new(),
             tasks: TaskQueue::new(),
             safety_state: SafetyState::new(),
+            agent_card,
         }
     }
 }
@@ -90,6 +94,10 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/api/v1/robots/:id/safety/heartbeat",
             post(safety::post_heartbeat),
+        )
+        .route(
+            "/.well-known/agent-card.json",
+            get(agent_card::get_agent_card),
         )
         .with_state(app_state)
 }

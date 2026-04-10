@@ -4,7 +4,7 @@ aliases:
 - TASK-015
 title: 'handler: GET /.well-known/agent-card.json (static)'
 slug: handler-agent-card
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,12 +14,14 @@ tags:
 - rest
 sprint: ''
 depends_on:
-- '[[TASK-001]]'
-- '[[TASK-004]]'
+- "[[TASK-001]]"
+- "[[TASK-004]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # handler: agent-card.json
 
@@ -53,3 +55,4 @@ Serve a static JSON document at `/.well-known/agent-card.json` describing this a
 
 - `cargo test -p robot_agent` — axum-test, GET the endpoint, deserialize the response back into `AgentCard`, assert fields match expected.
 - Cross-check: deserialize the body with the **server's** TypeScript zod schema (if you can run the server's tests against the Rust daemon). Otherwise: byte-compare the response with the TS daemon's output for the same robot config.
+%% mc-links: [[TASK-001]] [[TASK-004]] %%
