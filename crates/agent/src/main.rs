@@ -38,9 +38,16 @@ async fn main() -> Result<()> {
         "loaded config"
     );
 
+    let embodiment = embodiment::load_so101()?;
+    info!(
+        embodiment = %embodiment.embodiment_tag,
+        joints = embodiment.proprioception.joint_names.len(),
+        "loaded embodiment"
+    );
+
     let state = SharedState::from_config(&config);
     let port = config.port;
-    let app_state = AppState::new(config, state);
+    let app_state = AppState::new(config, state, embodiment);
 
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))

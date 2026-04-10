@@ -34,3 +34,20 @@ The VLA call path on the Pi today is: daemon → sidecar (HTTP) → `vla_runner.
 
 - Image encoding becomes a measurable bottleneck (`> 50ms per inference step`)
 - Or vla-server adds a gRPC interface and HTTP gets deprecated
+
+## Alternative runtime to consider: dora-rs
+
+If we ever pull the VLA inference loop in-process (instead of proxying HTTP), [dora-rs](https://dora-rs.ai/) is the candidate runtime. Reasons:
+
+- Apache Arrow shared-memory transport gives zero-copy frame routing from camera → VLA node → control node on the same host (10–17× lower latency than ROS2 in their benchmarks)
+- Python and Rust nodes interop natively, so the existing `vla_runner.py` could become a dora Python node without a rewrite
+- Hugging Face LeRobot already uses dora for demo pipelines, so there is prior art for the VLA-on-dora pattern
+
+What dora does NOT solve and why it stays deferred:
+
+- No REST/service model — the daemon's HTTP surface (`:41243`) and `roboctl` request/reply path have no analog in dora; we'd run dora alongside, not instead of, the current architecture
+- Three-process deployment (`coordinator` + `daemon` + dataflow) complicates the Pi systemd story (TASK-029/030)
+- Distributed mode is flagged `_unstable_deploy`
+- No SO-101 driver in node-hub — we'd still write hardware glue ourselves
+
+Reactivation criterion (dora-specific): we decide to run the VLA model in-process on the Pi *and* the camera→inference→actuation loop becomes the dominant latency budget. Until then dora is a solution to problems we don't have. See also TASK-XXX (dora vs lerobot sidecar benchmark) for the upstream evaluation.

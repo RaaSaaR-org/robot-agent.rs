@@ -4,7 +4,7 @@ aliases:
 - TASK-006
 title: 'agent: embodiment YAML loader (so101 only)'
 slug: agent-embodiment-yaml-loader
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - foundation
 sprint: ''
 depends_on:
-- '[[TASK-003]]'
+- "[[TASK-003]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # agent: embodiment YAML loader
 
@@ -80,3 +82,4 @@ Embed via `include_str!` so the YAML ships in the binary — no runtime file loo
 
 - `cargo test -p robot_agent` — `test_load_so101` asserts the embedded YAML deserializes and `embodiment_tag == "so101"`, `proprioception.joint_names.len() == 6`.
 - Spot-check that `safety.workspace` and `limits.position` round-trip correctly (these get used by the safety monitor).
+%% mc-links: [[TASK-003]] %%
