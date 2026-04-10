@@ -85,9 +85,16 @@ impl SharedState {
     }
 
     /// Read-then-clone helper for the common "I just need a snapshot" pattern
-    /// (e.g. JSON serialization in a handler). Drops the lock immediately.
+    /// (e.g. JSON serialization in a handler). Refreshes `last_seen` to
+    /// "now" first — the act of being read implies the daemon is alive.
+    /// Matches the TS `RobotStateManager.getRobotInterface()` behavior so
+    /// the server's freshness check works even when no sidecar is connected.
+    /// Drops the lock immediately after the clone.
     pub async fn snapshot(&self) -> Robot {
-        self.inner.read().await.clone()
+        let now = iso8601_now();
+        let mut w = self.inner.write().await;
+        w.last_seen = now;
+        w.clone()
     }
 }
 

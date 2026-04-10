@@ -23,7 +23,7 @@ use reqwest::{Client, Method, StatusCode};
 use robot_agent_api::types::JointState as ApiJointState;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use tokio::sync::RwLock;
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 use url::Url;
 
 /// Async client for the local Python sidecar.
@@ -236,18 +236,49 @@ pub fn spawn_polling_loop(
         // Skip-if-late so we don't try to catch up after a slow tick.
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         debug!(?interval, "hardware polling loop started");
+
+        // Rate-limit failure logs: WARN on the first failure and on every
+        // recovery (failure → success transition); after that, suppress
+        // until either a recovery happens OR a minute has elapsed since the
+        // last log. Without this, a missing sidecar produces 2 lines/sec
+        // forever and drowns the rest of the daemon's output.
+        let mut consecutive_failures: u64 = 0;
+        let mut last_failure_log = std::time::Instant::now()
+            - Duration::from_secs(120);
+
         loop {
             tick.tick().await;
             match hw.state().await {
                 Ok(hw_state) => {
-                    let joints: Vec<ApiJointState> =
-                        hw_state.joints.into_iter().map(HardwareJoint::into_api).collect();
+                    if consecutive_failures > 0 {
+                        info!(
+                            failures_suppressed = consecutive_failures - 1,
+                            "sidecar recovered"
+                        );
+                        consecutive_failures = 0;
+                    }
+                    let joints: Vec<ApiJointState> = hw_state
+                        .joints
+                        .into_iter()
+                        .map(HardwareJoint::into_api)
+                        .collect();
                     joint_readings.replace(joints).await;
                     let mut s = state.write().await;
                     s.last_seen = crate::state::iso8601_now();
                 }
                 Err(e) => {
-                    warn!(error = %e, "sidecar /state poll failed");
+                    consecutive_failures += 1;
+                    let now = std::time::Instant::now();
+                    if consecutive_failures == 1
+                        || now.duration_since(last_failure_log) >= Duration::from_secs(60)
+                    {
+                        warn!(
+                            error = %e,
+                            consecutive_failures,
+                            "sidecar /state poll failed (suppressing further identical errors for up to 60s)"
+                        );
+                        last_failure_log = now;
+                    }
                 }
             }
         }
