@@ -4,7 +4,7 @@ aliases:
 - TASK-009
 title: 'handlers: robot detail + telemetry'
 slug: handlers-robot-detail-telemetry
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,12 +14,16 @@ tags:
 - rest
 sprint: ''
 depends_on:
-- '[[TASK-005]]'
-- '[[TASK-016]]'
+- "[[TASK-005]]"
+- "[[TASK-016]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
+
+
 
 # handlers: robot detail + telemetry
 
@@ -56,3 +60,4 @@ Mount in `api/mod.rs` under the `/api/v1/robots/:id` prefix.
 
 - `cargo test -p robot_agent` — axum-test: GET valid robot id → 200; GET wrong id → 404.
 - Smoke: `curl localhost:41243/api/v1/robots/$ROBOT_ID/telemetry`.
+%% mc-links: [[TASK-005]] [[TASK-016]] %%
