@@ -89,7 +89,7 @@ impl SharedState {
 
 /// Format `now` as an RFC 3339 / ISO 8601 UTC string. We avoid pulling in
 /// `chrono` for this — the wire format only needs second-precision strings.
-fn iso8601_now() -> String {
+pub(crate) fn iso8601_now() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())

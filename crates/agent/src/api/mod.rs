@@ -14,6 +14,8 @@ pub mod vla;
 
 use std::sync::Arc;
 
+use axum::{routing::get, Router};
+
 use crate::config::Config;
 use crate::embodiment::Embodiment;
 use crate::hardware::HardwareClient;
@@ -46,4 +48,14 @@ impl AppState {
             hardware,
         }
     }
+}
+
+/// Build the full axum router. New endpoints land here as their handler
+/// tasks (TASK-009..015) are completed.
+pub fn build_router(app_state: AppState) -> Router {
+    Router::new()
+        .route("/health", get(health::root))
+        .route("/api/v1/health", get(health::api_v1))
+        .route("/api/v1/register", get(health::register))
+        .with_state(app_state)
 }

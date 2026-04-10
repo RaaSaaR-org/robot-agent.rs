@@ -4,7 +4,7 @@ aliases:
 - TASK-008
 title: 'handlers: health + register'
 slug: handlers-health-register
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - rest
 sprint: ''
 depends_on:
-- '[[TASK-005]]'
+- "[[TASK-005]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # handlers: health + register
 
@@ -66,3 +68,4 @@ Router::new()
 
 - `cargo test -p robot_agent` — axum `TestServer` (use `axum-test` crate), GET each endpoint, assert status 200 + body shape.
 - Manual: `curl localhost:41243/api/v1/register | jq` after `cargo run`.
+%% mc-links: [[TASK-005]] %%

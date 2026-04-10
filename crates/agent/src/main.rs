@@ -13,11 +13,10 @@ mod state;
 mod telemetry;
 
 use anyhow::Result;
-use axum::{routing::get, Router};
 use tokio::net::TcpListener;
 use tracing::info;
 
-use crate::api::AppState;
+use crate::api::{build_router, AppState};
 use crate::config::Config;
 use crate::hardware::HardwareClient;
 use crate::state::SharedState;
@@ -52,9 +51,7 @@ async fn main() -> Result<()> {
     let port = config.port;
     let app_state = AppState::new(config, state, embodiment, hardware);
 
-    let app = Router::new()
-        .route("/health", get(|| async { "ok" }))
-        .with_state(app_state);
+    let app = build_router(app_state);
 
     let addr = format!("0.0.0.0:{port}");
     let listener = TcpListener::bind(&addr).await?;
