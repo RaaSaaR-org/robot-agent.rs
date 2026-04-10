@@ -4,7 +4,7 @@ aliases:
 - TASK-004
 title: 'agent: config loader (env + dotenv) — only Pi production vars'
 slug: agent-config-loader
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - foundation
 sprint: ''
 depends_on:
-- '[[TASK-003]]'
+- "[[TASK-003]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # agent: config loader
 
@@ -70,3 +72,4 @@ pub struct Config {
 
 - `cargo test -p robot_agent` — unit test that sets env vars then asserts `Config::from_env()` returns expected values; another test asserts missing required vars fail with a clear error.
 - Manual: `PORT=12345 cargo run -p robot_agent` — confirm logs show `listening on 0.0.0.0:12345`.
+%% mc-links: [[TASK-003]] %%

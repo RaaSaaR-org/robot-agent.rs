@@ -17,6 +17,8 @@ use axum::{routing::get, Router};
 use tokio::net::TcpListener;
 use tracing::info;
 
+use crate::config::Config;
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
@@ -26,13 +28,17 @@ async fn main() -> Result<()> {
         )
         .init();
 
+    let config = Config::from_env()?;
+    info!(
+        robot_id = %config.robot_id,
+        robot_type = %config.robot_type,
+        sidecar = %config.hardware_sidecar_url,
+        "loaded config"
+    );
+
     let app = Router::new().route("/health", get(|| async { "ok" }));
 
-    let port: u16 = std::env::var("PORT")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(41243);
-    let addr = format!("0.0.0.0:{port}");
+    let addr = format!("0.0.0.0:{}", config.port);
     let listener = TcpListener::bind(&addr).await?;
     info!("robot-agent (scaffold) listening on {addr}");
 
