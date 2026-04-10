@@ -4,7 +4,7 @@ aliases:
 - TASK-002
 title: 'robot_agent_api: typed reqwest client wrapping the daemon REST surface'
 slug: robot-agent-api-typed-reqwest-client
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - foundation
 sprint: ''
 depends_on:
-- '[[TASK-001]]'
+- "[[TASK-001]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # robot_agent_api: typed reqwest client
 
@@ -76,3 +78,4 @@ get_agent_card() -> AgentCard
 
 - `cargo test -p robot_agent_api` — at least one test per method using `wiremock` to stub responses and assert URL + method + body shape.
 - Compile-only: every roboctl subcommand in TASK-019..028 will use this client; if a method is missing it will fail to compile.
+%% mc-links: [[TASK-001]] %%
