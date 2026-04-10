@@ -22,7 +22,7 @@ use axum::{
 use crate::config::Config;
 use crate::embodiment::Embodiment;
 use crate::hardware::HardwareClient;
-use crate::state::{CommandLog, SharedState};
+use crate::state::{CommandLog, SharedState, TaskQueue};
 use crate::telemetry::Telemetry;
 
 /// Axum app state. Cloned cheaply per request via the `State<AppState>`
@@ -38,6 +38,7 @@ pub struct AppState {
     pub hardware: HardwareClient,
     pub telemetry: Arc<Telemetry>,
     pub commands: CommandLog,
+    pub tasks: TaskQueue,
 }
 
 impl AppState {
@@ -55,6 +56,7 @@ impl AppState {
             hardware,
             telemetry: Arc::new(telemetry),
             commands: CommandLog::new(),
+            tasks: TaskQueue::new(),
         }
     }
 }
@@ -69,5 +71,13 @@ pub fn build_router(app_state: AppState) -> Router {
         .route("/api/v1/robots/:id", get(robot::get_robot))
         .route("/api/v1/robots/:id/telemetry", get(robot::get_telemetry))
         .route("/api/v1/robots/:id/command", post(command::post_command))
+        .route(
+            "/api/v1/robots/:id/tasks",
+            post(tasks::post_task).get(tasks::get_tasks),
+        )
+        .route(
+            "/api/v1/robots/:id/tasks/:task_id",
+            axum::routing::delete(tasks::delete_task),
+        )
         .with_state(app_state)
 }

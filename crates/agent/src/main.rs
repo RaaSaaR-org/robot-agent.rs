@@ -56,6 +56,15 @@ async fn main() -> Result<()> {
     let port = config.port;
     let app_state = AppState::new(config, state, embodiment, hardware, telemetry);
 
+    // Spawn the task queue worker before binding the listener so any tasks
+    // pushed during startup are picked up immediately.
+    {
+        let worker_state = app_state.clone();
+        tokio::spawn(async move {
+            api::tasks::run_worker(worker_state).await;
+        });
+    }
+
     let app = build_router(app_state);
 
     let addr = format!("0.0.0.0:{port}");

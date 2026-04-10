@@ -4,7 +4,7 @@ aliases:
 - TASK-011
 title: 'handlers: task queue (push, list, cancel)'
 slug: handlers-task-queue
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - rest
 sprint: ''
 depends_on:
-- '[[TASK-010]]'
+- "[[TASK-010]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # handlers: task queue
 
@@ -56,3 +58,4 @@ In-memory FIFO task queue (max 5) plus three endpoints. Server pushes tasks; the
 ## Test Strategy
 
 - `cargo test -p robot_agent` — enqueue 6 tasks, assert the 6th gets 503; enqueue 3, observe them processed in order; cancel the 2nd, observe it's skipped.
+%% mc-links: [[TASK-010]] %%
