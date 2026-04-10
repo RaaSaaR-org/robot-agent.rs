@@ -4,7 +4,7 @@ aliases:
 - TASK-001
 title: 'robot_agent_api: define core DTO types'
 slug: robot-agent-api-define-core-dto-types
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -18,6 +18,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # robot_agent_api: define core DTO types
 
