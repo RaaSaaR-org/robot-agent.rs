@@ -14,12 +14,15 @@ pub mod vla;
 
 use std::sync::Arc;
 
-use axum::{routing::get, Router};
+use axum::{
+    routing::{get, post},
+    Router,
+};
 
 use crate::config::Config;
 use crate::embodiment::Embodiment;
 use crate::hardware::HardwareClient;
-use crate::state::SharedState;
+use crate::state::{CommandLog, SharedState};
 use crate::telemetry::Telemetry;
 
 /// Axum app state. Cloned cheaply per request via the `State<AppState>`
@@ -34,6 +37,7 @@ pub struct AppState {
     pub embodiment: Arc<Embodiment>,
     pub hardware: HardwareClient,
     pub telemetry: Arc<Telemetry>,
+    pub commands: CommandLog,
 }
 
 impl AppState {
@@ -50,6 +54,7 @@ impl AppState {
             embodiment: Arc::new(embodiment),
             hardware,
             telemetry: Arc::new(telemetry),
+            commands: CommandLog::new(),
         }
     }
 }
@@ -63,5 +68,6 @@ pub fn build_router(app_state: AppState) -> Router {
         .route("/api/v1/register", get(health::register))
         .route("/api/v1/robots/:id", get(robot::get_robot))
         .route("/api/v1/robots/:id/telemetry", get(robot::get_telemetry))
+        .route("/api/v1/robots/:id/command", post(command::post_command))
         .with_state(app_state)
 }

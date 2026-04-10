@@ -5,11 +5,12 @@
 //! happen concurrently. The state mirrors what `so101_sidecar.py` reports;
 //! there is no simulation tick — see TASK-042 for the dead-code rationale.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use robot_agent_api::types::{Robot, RobotLocation, RobotStatus};
-use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
+use robot_agent_api::types::{Robot, RobotCommand, RobotLocation, RobotStatus};
+use tokio::sync::{Mutex, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::config::Config;
 
@@ -84,6 +85,50 @@ impl SharedState {
     /// (e.g. JSON serialization in a handler). Drops the lock immediately.
     pub async fn snapshot(&self) -> Robot {
         self.inner.read().await.clone()
+    }
+}
+
+/// In-memory ring buffer of recently-executed commands. Matches the TS
+/// `CommandExecutor.commandHistory` behavior: newest-first, capped at 100.
+/// Shared by the command handler (TASK-010) and the command-list handler
+/// (TASK-011).
+#[derive(Clone)]
+pub struct CommandLog {
+    inner: Arc<Mutex<VecDeque<RobotCommand>>>,
+    capacity: usize,
+}
+
+#[allow(dead_code)] // snapshot() consumed by TASK-011 (commands list handler)
+impl CommandLog {
+    pub fn new() -> Self {
+        Self::with_capacity(100)
+    }
+
+    pub fn with_capacity(capacity: usize) -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(VecDeque::with_capacity(capacity))),
+            capacity,
+        }
+    }
+
+    /// Push a command at the front and trim to capacity.
+    pub async fn push(&self, cmd: RobotCommand) {
+        let mut q = self.inner.lock().await;
+        q.push_front(cmd);
+        while q.len() > self.capacity {
+            q.pop_back();
+        }
+    }
+
+    /// Snapshot the entire log, newest first.
+    pub async fn snapshot(&self) -> Vec<RobotCommand> {
+        self.inner.lock().await.iter().cloned().collect()
+    }
+}
+
+impl Default for CommandLog {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

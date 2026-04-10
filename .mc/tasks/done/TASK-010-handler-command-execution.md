@@ -4,7 +4,7 @@ aliases:
 - TASK-010
 title: 'handler: command execution (POST /command)'
 slug: handler-command-execution
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - rest
 sprint: ''
 depends_on:
-- '[[TASK-007]]'
+- "[[TASK-007]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # handler: command execution
 
@@ -58,3 +60,4 @@ updated: 2026-04-11
 ## Test Strategy
 
 - `cargo test -p robot_agent` — wiremock for the sidecar, axum-test for the handler. Test happy path + e-stopped path + sidecar timeout path.
+%% mc-links: [[TASK-007]] %%
