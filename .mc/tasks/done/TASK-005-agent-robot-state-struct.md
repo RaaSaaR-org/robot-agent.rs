@@ -4,7 +4,7 @@ aliases:
 - TASK-005
 title: 'agent: robot state struct + Arc<RwLock<RobotState>>'
 slug: agent-robot-state-struct
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,12 +14,14 @@ tags:
 - foundation
 sprint: ''
 depends_on:
-- '[[TASK-001]]'
-- '[[TASK-003]]'
+- "[[TASK-001]]"
+- "[[TASK-003]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # agent: robot state struct
 
@@ -72,3 +74,4 @@ The initial `RobotState` is built from `Config` at startup (id, name, model from
 
 - `cargo test -p robot_agent` — concurrent read/write test: spawn 10 readers + 1 writer, assert no deadlock and writer's update is visible.
 - Compile-only: TASK-009 (telemetry handler) will use `SharedState::snapshot()` — that handler builds proves the API is right.
+%% mc-links: [[TASK-001]] [[TASK-003]] %%

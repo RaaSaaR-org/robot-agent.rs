@@ -1,3 +1,241 @@
-//! Shared in-memory robot state (`Arc<RwLock<RobotState>>`).
+//! Shared in-memory robot state.
 //!
-//! Stub — populated by TASK-005. See `mc show TASK-005`.
+//! All axum handlers share a single `Arc<RwLock<Robot>>` so reads (telemetry,
+//! GET /robots/:id) and writes (hardware polling loop, command execution) can
+//! happen concurrently. The state mirrors what `so101_sidecar.py` reports;
+//! there is no simulation tick — see TASK-042 for the dead-code rationale.
+
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use robot_agent_api::types::{Robot, RobotLocation, RobotStatus};
+use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
+
+use crate::config::Config;
+
+/// Cheaply-cloneable handle to the shared robot state. Clones share the
+/// underlying `Arc`, so all handlers see the same data.
+#[derive(Clone)]
+pub struct SharedState {
+    inner: Arc<RwLock<Robot>>,
+}
+
+impl SharedState {
+    /// Wrap an initial `Robot` value in the shared lock.
+    pub fn new(initial: Robot) -> Self {
+        Self {
+            inner: Arc::new(RwLock::new(initial)),
+        }
+    }
+
+    /// Build the initial `Robot` from process configuration. Status starts
+    /// `Online` (the daemon is up; the polling loop will downgrade if the
+    /// sidecar is unreachable). Battery is `None` because SO-101 is AC-powered.
+    pub fn from_config(config: &Config) -> Self {
+        let now = iso8601_now();
+        let robot = Robot {
+            id: config.robot_id.clone(),
+            name: config.robot_name.clone(),
+            model: config.robot_model.clone(),
+            serial_number: None,
+            status: RobotStatus::Online,
+            battery_level: None,
+            location: RobotLocation {
+                x: config.initial_x,
+                y: config.initial_y,
+                z: None,
+                floor: if config.initial_floor.is_empty() {
+                    None
+                } else {
+                    Some(config.initial_floor.clone())
+                },
+                zone: if config.initial_zone.is_empty() {
+                    None
+                } else {
+                    Some(config.initial_zone.clone())
+                },
+                heading: None,
+            },
+            last_seen: now.clone(),
+            current_task_id: None,
+            current_task_name: None,
+            capabilities: Vec::new(),
+            firmware: None,
+            ip_address: None,
+            metadata: None,
+            created_at: now.clone(),
+            updated_at: now,
+        };
+        Self::new(robot)
+    }
+
+    /// Acquire a read guard. Hold for the shortest possible time.
+    pub async fn read(&self) -> RwLockReadGuard<'_, Robot> {
+        self.inner.read().await
+    }
+
+    /// Acquire a write guard.
+    pub async fn write(&self) -> RwLockWriteGuard<'_, Robot> {
+        self.inner.write().await
+    }
+
+    /// Read-then-clone helper for the common "I just need a snapshot" pattern
+    /// (e.g. JSON serialization in a handler). Drops the lock immediately.
+    pub async fn snapshot(&self) -> Robot {
+        self.inner.read().await.clone()
+    }
+}
+
+/// Format `now` as an RFC 3339 / ISO 8601 UTC string. We avoid pulling in
+/// `chrono` for this — the wire format only needs second-precision strings.
+fn iso8601_now() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    // Convert seconds-since-epoch into Y-M-DTH:M:SZ. Good enough for a
+    // last_seen timestamp; if a handler ever needs sub-second resolution we
+    // can add chrono then.
+    format_unix_secs(secs)
+}
+
+fn format_unix_secs(mut secs: u64) -> String {
+    // Days from 1970-01-01.
+    let days = (secs / 86_400) as i64;
+    secs %= 86_400;
+    let h = secs / 3_600;
+    let m = (secs % 3_600) / 60;
+    let s = secs % 60;
+    let (y, mo, d) = days_to_ymd(days);
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
+}
+
+/// Civil-from-days algorithm (Howard Hinnant, public domain).
+fn days_to_ymd(days: i64) -> (i32, u32, u32) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = (z - era * 146_097) as u64; // [0, 146096]
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let d = doy - (153 * mp + 2) / 5 + 1; // [1, 31]
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }; // [1, 12]
+    let y = y + (m <= 2) as i64;
+    (y as i32, m as u32, d as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_config() -> Config {
+        Config {
+            port: 41243,
+            robot_id: "test-001".into(),
+            robot_name: "Test".into(),
+            robot_model: "SO-101".into(),
+            robot_type: "so101".into(),
+            robot_class: "lightweight".into(),
+            robot_description: "test".into(),
+            max_payload_kg: 0.5,
+            server_url: "http://server:3001".into(),
+            public_url: "http://pi:41243".into(),
+            hardware_sidecar_url: "http://localhost:8765".into(),
+            vla_server_url: None,
+            initial_x: 1.5,
+            initial_y: 2.5,
+            initial_zone: "Workshop".into(),
+            initial_floor: "1".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn from_config_seeds_identity_and_pose() {
+        let state = SharedState::from_config(&test_config());
+        let r = state.snapshot().await;
+        assert_eq!(r.id, "test-001");
+        assert_eq!(r.model, "SO-101");
+        assert_eq!(r.status, RobotStatus::Online);
+        assert_eq!(r.battery_level, None); // SO-101 is AC-powered
+        assert_eq!(r.location.x, 1.5);
+        assert_eq!(r.location.zone.as_deref(), Some("Workshop"));
+        assert_eq!(r.location.floor.as_deref(), Some("1"));
+    }
+
+    #[tokio::test]
+    async fn empty_zone_floor_become_none() {
+        let mut cfg = test_config();
+        cfg.initial_zone = String::new();
+        cfg.initial_floor = String::new();
+        let state = SharedState::from_config(&cfg);
+        let r = state.snapshot().await;
+        assert_eq!(r.location.zone, None);
+        assert_eq!(r.location.floor, None);
+    }
+
+    #[tokio::test]
+    async fn concurrent_readers_with_writer_no_deadlock() {
+        let state = SharedState::from_config(&test_config());
+
+        // Spawn 10 readers and 1 writer. The writer flips status to Busy;
+        // every reader either sees Online or Busy, never panics, and they
+        // all complete.
+        let mut handles = Vec::new();
+        for _ in 0..10 {
+            let s = state.clone();
+            handles.push(tokio::spawn(async move {
+                for _ in 0..50 {
+                    let snap = s.snapshot().await;
+                    assert!(matches!(
+                        snap.status,
+                        RobotStatus::Online | RobotStatus::Busy
+                    ));
+                    tokio::task::yield_now().await;
+                }
+            }));
+        }
+        let writer = {
+            let s = state.clone();
+            tokio::spawn(async move {
+                for _ in 0..20 {
+                    {
+                        let mut w = s.write().await;
+                        w.status = RobotStatus::Busy;
+                    }
+                    tokio::task::yield_now().await;
+                    {
+                        let mut w = s.write().await;
+                        w.status = RobotStatus::Online;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
+        };
+
+        for h in handles {
+            h.await.unwrap();
+        }
+        writer.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn write_is_visible_to_subsequent_read() {
+        let state = SharedState::from_config(&test_config());
+        {
+            let mut w = state.write().await;
+            w.name = "Renamed".into();
+        }
+        let r = state.read().await;
+        assert_eq!(r.name, "Renamed");
+    }
+
+    #[test]
+    fn iso8601_format_shape() {
+        let s = format_unix_secs(0);
+        assert_eq!(s, "1970-01-01T00:00:00Z");
+        // 2026-04-11 00:00:00 UTC = 1_775_865_600
+        let s = format_unix_secs(1_775_865_600);
+        assert_eq!(s, "2026-04-11T00:00:00Z");
+    }
+}

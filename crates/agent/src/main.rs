@@ -17,7 +17,9 @@ use axum::{routing::get, Router};
 use tokio::net::TcpListener;
 use tracing::info;
 
+use crate::api::AppState;
 use crate::config::Config;
+use crate::state::SharedState;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -36,9 +38,15 @@ async fn main() -> Result<()> {
         "loaded config"
     );
 
-    let app = Router::new().route("/health", get(|| async { "ok" }));
+    let state = SharedState::from_config(&config);
+    let port = config.port;
+    let app_state = AppState::new(config, state);
 
-    let addr = format!("0.0.0.0:{}", config.port);
+    let app = Router::new()
+        .route("/health", get(|| async { "ok" }))
+        .with_state(app_state);
+
+    let addr = format!("0.0.0.0:{port}");
     let listener = TcpListener::bind(&addr).await?;
     info!("robot-agent (scaffold) listening on {addr}");
 
