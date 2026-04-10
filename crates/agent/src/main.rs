@@ -16,9 +16,11 @@ use anyhow::Result;
 use tokio::net::TcpListener;
 use tracing::info;
 
+use std::time::Duration;
+
 use crate::api::{build_router, AppState};
 use crate::config::Config;
-use crate::hardware::HardwareClient;
+use crate::hardware::{spawn_polling_loop, HardwareClient};
 use crate::state::SharedState;
 use crate::telemetry::{parse_robot_type, Telemetry};
 
@@ -64,6 +66,15 @@ async fn main() -> Result<()> {
             api::tasks::run_worker(worker_state).await;
         });
     }
+
+    // Spawn the hardware state polling loop. Replaces the TS SimulationEngine
+    // tick — on the Pi the truth is the real arm via the sidecar.
+    spawn_polling_loop(
+        app_state.hardware.clone(),
+        app_state.state.clone(),
+        app_state.joint_readings.clone(),
+        Duration::from_millis(500),
+    );
 
     let app = build_router(app_state);
 

@@ -55,7 +55,9 @@ pub async fn get_telemetry(
     if id != app.config.robot_id {
         return Err(not_found(&id, &app.config.robot_id).into_response());
     }
-    Ok(Json(app.telemetry.snapshot()))
+    let mut snap = app.telemetry.snapshot();
+    snap.joint_states = app.joint_readings.snapshot().await;
+    Ok(Json(snap))
 }
 
 #[cfg(test)]

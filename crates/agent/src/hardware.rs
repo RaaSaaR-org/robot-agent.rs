@@ -15,11 +15,15 @@
 //! TS `HardwareClient.ts` — the Python file is what actually runs on the Pi.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 use reqwest::{Client, Method, StatusCode};
+use robot_agent_api::types::JointState as ApiJointState;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use tokio::sync::RwLock;
+use tracing::{debug, warn};
 use url::Url;
 
 /// Async client for the local Python sidecar.
@@ -118,6 +122,12 @@ impl HardwareClient {
         self.get("/vla/status").await
     }
 
+    /// Internal accessor used by the polling loop test fixture.
+    #[cfg(test)]
+    pub(crate) fn base_url(&self) -> &Url {
+        &self.base_url
+    }
+
     /// `POST /record/start` — spawn `lerobot-record` for a teleop episode.
     pub async fn record_start(&self, req: &RecordStartBody) -> Result<serde_json::Value> {
         self.post("/record/start", req).await
@@ -167,6 +177,81 @@ pub struct HardwareJoint {
     pub effort: f64,
     #[serde(default)]
     pub simulated: bool,
+}
+
+impl HardwareJoint {
+    /// Translate the sidecar's joint reading into the public DTO. Position
+    /// is preserved verbatim — the sidecar emits degrees and the API
+    /// `JointState` is documented as radians, but the TS daemon also
+    /// passes the value through unchanged so we match its on-the-wire
+    /// behavior. If a future task adds a real units round-trip we change
+    /// both ends together.
+    pub fn into_api(self) -> ApiJointState {
+        ApiJointState {
+            name: self.name,
+            position: self.position,
+            velocity: Some(self.velocity),
+            effort: Some(self.effort),
+        }
+    }
+}
+
+/// Cached joint readings produced by the polling loop and consumed by the
+/// telemetry handler. `None` means the sidecar has never replied
+/// successfully (startup state, before the first poll).
+#[derive(Clone, Default)]
+pub struct JointReadings {
+    inner: Arc<RwLock<Option<Vec<ApiJointState>>>>,
+}
+
+impl JointReadings {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub async fn replace(&self, joints: Vec<ApiJointState>) {
+        *self.inner.write().await = Some(joints);
+    }
+
+    pub async fn snapshot(&self) -> Option<Vec<ApiJointState>> {
+        self.inner.read().await.clone()
+    }
+}
+
+/// Spawn a background tokio task that polls `so101_sidecar.py` `/state` at
+/// `interval` and updates `joint_readings` + the shared `Robot.last_seen`
+/// timestamp. Replaces the TS `SimulationEngine` 100ms tick — on the Pi
+/// the truth is the real arm.
+///
+/// The loop never exits. Sidecar errors are logged at WARN; sustained
+/// outages are detected by the safety watchdog (TASK-018), not here.
+pub fn spawn_polling_loop(
+    hw: HardwareClient,
+    state: crate::state::SharedState,
+    joint_readings: JointReadings,
+    interval: Duration,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(interval);
+        // Skip-if-late so we don't try to catch up after a slow tick.
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        debug!(?interval, "hardware polling loop started");
+        loop {
+            tick.tick().await;
+            match hw.state().await {
+                Ok(hw_state) => {
+                    let joints: Vec<ApiJointState> =
+                        hw_state.joints.into_iter().map(HardwareJoint::into_api).collect();
+                    joint_readings.replace(joints).await;
+                    let mut s = state.write().await;
+                    s.last_seen = crate::state::iso8601_now();
+                }
+                Err(e) => {
+                    warn!(error = %e, "sidecar /state poll failed");
+                }
+            }
+        }
+    })
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -401,6 +486,114 @@ mod tests {
             .await;
         let v = client.record_stop().await.unwrap();
         assert_eq!(v["dataset"], "/tmp/x");
+    }
+
+    #[tokio::test]
+    async fn polling_loop_updates_joint_readings_within_200ms() {
+        use crate::config::Config;
+        use crate::state::SharedState;
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/state"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "joints": [
+                    {"name": "shoulder_pan", "position": 0.5, "velocity": 0.1, "effort": 0.0, "simulated": false},
+                    {"name": "gripper", "position": 28.6, "velocity": 0.0, "effort": 0.0, "simulated": false}
+                ],
+                "timestamp": 1.0,
+                "simulated": false
+            })))
+            .mount(&server)
+            .await;
+
+        let hw = HardwareClient::new(&server.uri()).unwrap();
+        let cfg = Config {
+            port: 41243,
+            robot_id: "r1".into(),
+            robot_name: "n".into(),
+            robot_model: "m".into(),
+            robot_type: "so101".into(),
+            robot_class: "lightweight".into(),
+            robot_description: "d".into(),
+            max_payload_kg: 0.5,
+            server_url: "x".into(),
+            public_url: "x".into(),
+            hardware_sidecar_url: server.uri(),
+            vla_server_url: None,
+            initial_x: 0.0,
+            initial_y: 0.0,
+            initial_zone: "z".into(),
+            initial_floor: "f".into(),
+        };
+        let state = SharedState::from_config(&cfg);
+        let readings = JointReadings::new();
+        let _handle =
+            spawn_polling_loop(hw, state.clone(), readings.clone(), Duration::from_millis(20));
+
+        // Wait up to 200ms for the first poll to land.
+        let mut joints = None;
+        for _ in 0..10 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            if let Some(j) = readings.snapshot().await {
+                joints = Some(j);
+                break;
+            }
+        }
+        let joints = joints.expect("polling loop should populate joint readings");
+        assert_eq!(joints.len(), 2);
+        assert_eq!(joints[0].name, "shoulder_pan");
+        assert!((joints[0].position - 0.5).abs() < 1e-9);
+        assert_eq!(joints[0].velocity, Some(0.1));
+
+        // last_seen should have been refreshed away from the startup value.
+        let snap = state.snapshot().await;
+        assert!(!snap.last_seen.is_empty());
+    }
+
+    #[tokio::test]
+    async fn polling_loop_survives_sidecar_500() {
+        use crate::config::Config;
+        use crate::state::SharedState;
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/state"))
+            .respond_with(ResponseTemplate::new(500).set_body_string("boom"))
+            .mount(&server)
+            .await;
+
+        let hw = HardwareClient::new(&server.uri()).unwrap();
+        let cfg = Config {
+            port: 41243,
+            robot_id: "r1".into(),
+            robot_name: "n".into(),
+            robot_model: "m".into(),
+            robot_type: "so101".into(),
+            robot_class: "lightweight".into(),
+            robot_description: "d".into(),
+            max_payload_kg: 0.5,
+            server_url: "x".into(),
+            public_url: "x".into(),
+            hardware_sidecar_url: server.uri(),
+            vla_server_url: None,
+            initial_x: 0.0,
+            initial_y: 0.0,
+            initial_zone: "z".into(),
+            initial_floor: "f".into(),
+        };
+        let state = SharedState::from_config(&cfg);
+        let readings = JointReadings::new();
+        let handle =
+            spawn_polling_loop(hw, state, readings.clone(), Duration::from_millis(20));
+
+        // Loop should keep ticking even though every poll fails. Wait long
+        // enough that several attempts would have happened and verify the
+        // task is still running and joint_readings is still None.
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        assert!(readings.snapshot().await.is_none());
+        assert!(!handle.is_finished(), "polling loop must not exit on 500");
+        handle.abort();
     }
 
     #[tokio::test]

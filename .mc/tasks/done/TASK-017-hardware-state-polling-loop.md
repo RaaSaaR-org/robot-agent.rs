@@ -4,7 +4,7 @@ aliases:
 - TASK-017
 title: 'agent: hardware state polling loop'
 slug: hardware-state-polling-loop
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,12 +14,14 @@ tags:
 - loops
 sprint: ''
 depends_on:
-- '[[TASK-005]]'
-- '[[TASK-007]]'
+- "[[TASK-005]]"
+- "[[TASK-007]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # agent: hardware state polling loop
 
@@ -73,3 +75,4 @@ Failures are logged but don't kill the loop — the safety watchdog (TASK-018) h
 
 - `cargo test -p robot_agent` — wiremock the sidecar, spawn the loop with 50ms interval, assert the state is updated within 200ms; then make wiremock return 500 and assert the loop survives.
 - Manual: run against a real sidecar, observe joint values changing in `GET /api/v1/robots/$ID`.
+%% mc-links: [[TASK-005]] [[TASK-007]] %%

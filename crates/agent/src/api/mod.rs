@@ -22,7 +22,7 @@ use robot_agent_api::types::AgentCard;
 
 use crate::config::Config;
 use crate::embodiment::Embodiment;
-use crate::hardware::HardwareClient;
+use crate::hardware::{HardwareClient, JointReadings};
 use crate::state::{CommandLog, SafetyState, SharedState, TaskQueue};
 use crate::telemetry::Telemetry;
 
@@ -42,6 +42,7 @@ pub struct AppState {
     pub tasks: TaskQueue,
     pub safety_state: SafetyState,
     pub agent_card: Arc<AgentCard>,
+    pub joint_readings: JointReadings,
 }
 
 impl AppState {
@@ -63,6 +64,7 @@ impl AppState {
             tasks: TaskQueue::new(),
             safety_state: SafetyState::new(),
             agent_card,
+            joint_readings: JointReadings::new(),
         }
     }
 }
