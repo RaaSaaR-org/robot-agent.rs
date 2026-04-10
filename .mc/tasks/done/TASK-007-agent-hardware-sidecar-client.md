@@ -4,7 +4,7 @@ aliases:
 - TASK-007
 title: 'agent: hardware sidecar HTTP client (so101_sidecar.py on :8765)'
 slug: agent-hardware-sidecar-client
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,13 +14,15 @@ tags:
 - foundation
 sprint: ''
 depends_on:
-- '[[TASK-001]]'
-- '[[TASK-003]]'
-- '[[TASK-004]]'
+- "[[TASK-001]]"
+- "[[TASK-003]]"
+- "[[TASK-004]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # agent: hardware sidecar HTTP client
 
@@ -83,3 +85,4 @@ Define the request/response types as private to this module (they are sidecar wi
 
 - `cargo test -p robot_agent` with `wiremock` — stub each sidecar endpoint, assert the client sends the right method/path/body and parses the response.
 - Manual: `python ../robot-management-system/robot-agent/hardware/so101_sidecar.py` (in dummy mode without real hardware) on :8765, then `cargo run -p robot_agent` and curl daemon endpoints — should round-trip end-to-end.
+%% mc-links: [[TASK-001]] [[TASK-003]] [[TASK-004]] %%

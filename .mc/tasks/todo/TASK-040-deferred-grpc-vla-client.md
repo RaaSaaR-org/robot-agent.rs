@@ -50,4 +50,4 @@ What dora does NOT solve and why it stays deferred:
 - Distributed mode is flagged `_unstable_deploy`
 - No SO-101 driver in node-hub — we'd still write hardware glue ourselves
 
-Reactivation criterion (dora-specific): we decide to run the VLA model in-process on the Pi *and* the camera→inference→actuation loop becomes the dominant latency budget. Until then dora is a solution to problems we don't have. See also TASK-XXX (dora vs lerobot sidecar benchmark) for the upstream evaluation.
+Reactivation criterion (dora-specific): we decide to run the VLA model in-process on the Pi *and* the camera→inference→actuation loop becomes the dominant latency budget. Until then dora is a solution to problems we don't have. See also [[TASK-043]] (dora-rs / rustypot vs lerobot sidecar benchmark) for the upstream evaluation.

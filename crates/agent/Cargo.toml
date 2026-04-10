@@ -14,6 +14,7 @@ path = "src/main.rs"
 robot_agent_api.workspace = true
 tokio.workspace = true
 axum.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -21,3 +22,7 @@ tracing-subscriber.workspace = true
 anyhow.workspace = true
 dotenvy = "0.15"
 serde_yaml = "0.9"
+url = "2"
+
+[dev-dependencies]
+wiremock = "0.6"

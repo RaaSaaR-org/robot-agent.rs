@@ -16,27 +16,34 @@ use std::sync::Arc;
 
 use crate::config::Config;
 use crate::embodiment::Embodiment;
+use crate::hardware::HardwareClient;
 use crate::state::SharedState;
 
 /// Axum app state. Cloned cheaply per request via the `State<AppState>`
 /// extractor. `Config` and `Embodiment` are read-only after startup so they
-/// live behind `Arc`; `SharedState` is already cheap to clone.
-///
-/// The `HardwareClient` field will be added by TASK-007.
+/// live behind `Arc`; `SharedState` and `HardwareClient` are already cheap
+/// to clone (each wraps an `Arc` internally).
 #[derive(Clone)]
 #[allow(dead_code)] // fields read by TASK-008..018
 pub struct AppState {
     pub config: Arc<Config>,
     pub state: SharedState,
     pub embodiment: Arc<Embodiment>,
+    pub hardware: HardwareClient,
 }
 
 impl AppState {
-    pub fn new(config: Config, state: SharedState, embodiment: Embodiment) -> Self {
+    pub fn new(
+        config: Config,
+        state: SharedState,
+        embodiment: Embodiment,
+        hardware: HardwareClient,
+    ) -> Self {
         Self {
             config: Arc::new(config),
             state,
             embodiment: Arc::new(embodiment),
+            hardware,
         }
     }
 }

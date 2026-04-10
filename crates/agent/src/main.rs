@@ -19,6 +19,7 @@ use tracing::info;
 
 use crate::api::AppState;
 use crate::config::Config;
+use crate::hardware::HardwareClient;
 use crate::state::SharedState;
 
 #[tokio::main]
@@ -45,9 +46,11 @@ async fn main() -> Result<()> {
         "loaded embodiment"
     );
 
+    let hardware = HardwareClient::new(&config.hardware_sidecar_url)?;
+
     let state = SharedState::from_config(&config);
     let port = config.port;
-    let app_state = AppState::new(config, state, embodiment);
+    let app_state = AppState::new(config, state, embodiment, hardware);
 
     let app = Router::new()
         .route("/health", get(|| async { "ok" }))
