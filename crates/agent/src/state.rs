@@ -10,7 +10,8 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use robot_agent_api::types::{
-    CommandPriority, PushedTask, Robot, RobotCommand, RobotLocation, RobotStatus,
+    CommandPriority, EStopState, EStopStatus, OperatingMode, PushedTask, Robot, RobotCommand,
+    RobotLocation, RobotStatus, SafetyStatus,
 };
 use tokio::sync::{Mutex, Notify, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
@@ -274,6 +275,122 @@ fn priority_weight(p: &CommandPriority) -> u8 {
         CommandPriority::High => 3,
         CommandPriority::Normal => 2,
         CommandPriority::Low => 1,
+    }
+}
+
+/// Mutable safety state shared between handlers and the watchdog (TASK-018).
+/// The full `SafetyStatus` DTO is built on demand from this struct in the
+/// GET /safety handler so the wire shape stays in sync with the TS response.
+#[derive(Clone)]
+pub struct SafetyState {
+    inner: Arc<RwLock<SafetyStateInner>>,
+}
+
+#[derive(Clone)]
+struct SafetyStateInner {
+    estop: EStopState,
+    operating_mode: OperatingMode,
+    last_server_heartbeat: Option<String>,
+    server_connected: bool,
+    warnings: Vec<String>,
+}
+
+impl SafetyState {
+    pub fn new() -> Self {
+        Self {
+            inner: Arc::new(RwLock::new(SafetyStateInner {
+                estop: armed_estop(),
+                operating_mode: OperatingMode::Automatic,
+                last_server_heartbeat: None,
+                server_connected: false,
+                warnings: Vec::new(),
+            })),
+        }
+    }
+
+    /// Snapshot the e-stop sub-state.
+    pub async fn estop(&self) -> EStopState {
+        self.inner.read().await.estop.clone()
+    }
+
+    /// Build the full `SafetyStatus` DTO matching the TS wire format. Static
+    /// limit / health values are placeholders until the safety monitor
+    /// (TASK-018) populates them; shadow testing only needs the shape.
+    pub async fn snapshot(&self) -> SafetyStatus {
+        let s = self.inner.read().await;
+        SafetyStatus {
+            estop: s.estop.clone(),
+            operating_mode: s.operating_mode.clone(),
+            server_connected: s.server_connected,
+            last_server_heartbeat: s.last_server_heartbeat.clone(),
+            current_force: None,
+            current_speed: 0.0,
+            active_force_limit: 50.0, // matches so101.yaml safety.force_limit
+            active_speed_limit: 0.5,  // matches so101.yaml safety.max_speed
+            system_healthy: !matches!(s.estop.status, EStopStatus::Triggered),
+            warnings: s.warnings.clone(),
+            last_check_timestamp: iso8601_now(),
+        }
+    }
+
+    /// Record a server heartbeat. Server connectivity flips to `true` on the
+    /// first heartbeat and stays there until the watchdog (TASK-018) clears
+    /// it after a timeout.
+    pub async fn record_heartbeat(&self) -> String {
+        let now = iso8601_now();
+        let mut s = self.inner.write().await;
+        s.last_server_heartbeat = Some(now.clone());
+        s.server_connected = true;
+        now
+    }
+
+    /// Trigger an e-stop. Idempotent: re-triggering an already-triggered
+    /// e-stop just refreshes the timestamp/reason fields.
+    pub async fn trigger_estop(
+        &self,
+        triggered_by: robot_agent_api::types::EStopTrigger,
+        reason: String,
+    ) -> EStopState {
+        let mut s = self.inner.write().await;
+        s.estop = EStopState {
+            status: EStopStatus::Triggered,
+            triggered_at: Some(iso8601_now()),
+            triggered_by: Some(triggered_by),
+            reason: Some(reason),
+            stop_category: 1,
+            requires_manual_reset: true,
+        };
+        s.estop.clone()
+    }
+
+    /// Reset the e-stop. Returns `Some` on success, `None` if reset is
+    /// refused (placeholder hook — currently always succeeds; the real
+    /// safety monitor will gate this on physical conditions).
+    pub async fn reset_estop(&self) -> Option<EStopState> {
+        let mut s = self.inner.write().await;
+        if !matches!(s.estop.status, EStopStatus::Triggered) {
+            // Already armed — idempotent success.
+            return Some(s.estop.clone());
+        }
+        s.estop = armed_estop();
+        Some(s.estop.clone())
+    }
+}
+
+impl Default for SafetyState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn armed_estop() -> EStopState {
+    EStopState {
+        status: EStopStatus::Armed,
+        triggered_at: None,
+        triggered_by: None,
+        reason: None,
+        stop_category: 1,
+        requires_manual_reset: false,
     }
 }
 

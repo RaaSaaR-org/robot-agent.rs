@@ -4,7 +4,7 @@ aliases:
 - TASK-013
 title: 'handlers: safety (status, heartbeat, e-stop, e-stop reset)'
 slug: handlers-safety-endpoints
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,12 +14,14 @@ tags:
 - rest
 sprint: ''
 depends_on:
-- '[[TASK-005]]'
-- '[[TASK-007]]'
+- "[[TASK-005]]"
+- "[[TASK-007]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # handlers: safety endpoints
 
@@ -58,3 +60,4 @@ Four safety endpoints the server uses to monitor and control the robot's safety 
 
 - `cargo test -p robot_agent` — heartbeat updates `last_heartbeat`; e-stop sets flag and rejects subsequent commands (TASK-010 enforces this); reset clears flag.
 - E-stop latency: assert handler returns within 50ms even with the sidecar unreachable (use wiremock with a 5s delay on `/action`).
+%% mc-links: [[TASK-005]] [[TASK-007]] %%
