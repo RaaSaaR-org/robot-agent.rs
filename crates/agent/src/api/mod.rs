@@ -20,6 +20,7 @@ use crate::config::Config;
 use crate::embodiment::Embodiment;
 use crate::hardware::HardwareClient;
 use crate::state::SharedState;
+use crate::telemetry::Telemetry;
 
 /// Axum app state. Cloned cheaply per request via the `State<AppState>`
 /// extractor. `Config` and `Embodiment` are read-only after startup so they
@@ -32,6 +33,7 @@ pub struct AppState {
     pub state: SharedState,
     pub embodiment: Arc<Embodiment>,
     pub hardware: HardwareClient,
+    pub telemetry: Arc<Telemetry>,
 }
 
 impl AppState {
@@ -40,12 +42,14 @@ impl AppState {
         state: SharedState,
         embodiment: Embodiment,
         hardware: HardwareClient,
+        telemetry: Telemetry,
     ) -> Self {
         Self {
             config: Arc::new(config),
             state,
             embodiment: Arc::new(embodiment),
             hardware,
+            telemetry: Arc::new(telemetry),
         }
     }
 }

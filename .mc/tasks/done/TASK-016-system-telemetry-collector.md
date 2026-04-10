@@ -4,7 +4,7 @@ aliases:
 - TASK-016
 title: 'agent: system telemetry collector (sysinfo crate)'
 slug: system-telemetry-collector
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - loops
 sprint: ''
 depends_on:
-- '[[TASK-001]]'
+- "[[TASK-001]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # agent: system telemetry collector
 
@@ -73,3 +75,4 @@ impl Telemetry {
 
 - `cargo test -p robot_agent` — `Telemetry::new().snapshot()` returns non-zero CPU/RAM; `temp_c` is `Some` on Linux with the thermal zone, `None` elsewhere.
 - Manual: `curl localhost:41243/api/v1/robots/$ROBOT_ID/telemetry` after TASK-009 — assert reasonable values.
+%% mc-links: [[TASK-001]] %%

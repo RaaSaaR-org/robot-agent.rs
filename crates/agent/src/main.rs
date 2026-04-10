@@ -20,6 +20,7 @@ use crate::api::{build_router, AppState};
 use crate::config::Config;
 use crate::hardware::HardwareClient;
 use crate::state::SharedState;
+use crate::telemetry::{parse_robot_type, Telemetry};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -46,10 +47,14 @@ async fn main() -> Result<()> {
     );
 
     let hardware = HardwareClient::new(&config.hardware_sidecar_url)?;
+    let telemetry = Telemetry::new(
+        config.robot_id.clone(),
+        parse_robot_type(&config.robot_type),
+    );
 
     let state = SharedState::from_config(&config);
     let port = config.port;
-    let app_state = AppState::new(config, state, embodiment, hardware);
+    let app_state = AppState::new(config, state, embodiment, hardware, telemetry);
 
     let app = build_router(app_state);
 

@@ -22,6 +22,7 @@ tracing-subscriber.workspace = true
 anyhow.workspace = true
 dotenvy = "0.15"
 serde_yaml = "0.9"
+sysinfo = { version = "0.32", default-features = false, features = ["system"] }
 url = "2"
 
 [dev-dependencies]
