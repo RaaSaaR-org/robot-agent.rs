@@ -4,7 +4,7 @@ aliases:
 - TASK-003
 title: 'agent: split main.rs into modules (config, state, api, hardware, safety, embodiment)'
 slug: agent-module-skeleton
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -18,6 +18,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # agent: module skeleton
 

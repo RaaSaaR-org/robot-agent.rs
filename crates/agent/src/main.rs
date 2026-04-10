@@ -1,8 +1,16 @@
 //! robot-agent — Rust port of the NeoDEM robot-agent daemon.
 //!
-//! This is the Phase A scaffold: a minimal axum server with a `/health` route.
-//! Real handlers, sidecar client, state, and safety arrive in TASK-001..TASK-018.
-//! Run `mc task next` inside this repo to see what to build next.
+//! Module skeleton lives in sibling files; handlers and behavior arrive in
+//! TASK-004..018. Run `mc task next` inside this repo to see what to build
+//! next.
+
+mod api;
+mod config;
+mod embodiment;
+mod hardware;
+mod safety;
+mod state;
+mod telemetry;
 
 use anyhow::Result;
 use axum::{routing::get, Router};
