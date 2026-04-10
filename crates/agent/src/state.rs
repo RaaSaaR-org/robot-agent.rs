@@ -20,6 +20,7 @@ pub struct SharedState {
     inner: Arc<RwLock<Robot>>,
 }
 
+#[allow(dead_code)] // helpers consumed by TASK-007/009/010/017
 impl SharedState {
     /// Wrap an initial `Robot` value in the shared lock.
     pub fn new(initial: Robot) -> Self {
