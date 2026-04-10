@@ -1,0 +1,13 @@
+[package]
+name = "robot_agent_api"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Shared API types and HTTP client for robot-agent.rs (daemon + roboctl)"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+anyhow.workspace = true

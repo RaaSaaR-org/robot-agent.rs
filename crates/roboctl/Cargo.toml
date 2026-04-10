@@ -1,0 +1,19 @@
+[package]
+name = "roboctl"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "CLI client for robot-agent — Rust port of @neodem/roboctl"
+
+[[bin]]
+name = "roboctl"
+path = "src/main.rs"
+
+[dependencies]
+robot_agent_api.workspace = true
+tokio.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
