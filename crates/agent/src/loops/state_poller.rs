@@ -1,10 +1,15 @@
-//! Background poller for `so101_sidecar.py` `/state`.
+//! Background poller for `so101_sidecar.py` `/state/fast`.
 //!
 //! Replaces the TS `SimulationEngine` 100ms tick — on the Pi the truth is
 //! the real arm via the sidecar. Ticks every `interval` (500ms in
 //! production), caches the converted joint readings on
 //! `AppState.joint_readings` for the telemetry handler, and refreshes
 //! `Robot.last_seen` as a liveness marker.
+//!
+//! Uses `/state/fast` rather than `/state` so the sidecar doesn't call
+//! `disable_torque()` after reading — required for the closed-loop
+//! runner (TASK-051) to be able to coexist with the poller without the
+//! arm going limp between iterations.
 //!
 //! The loop never exits. Sidecar errors are logged at WARN with a
 //! rate-limiter (first failure and every 60s thereafter) so a missing
@@ -45,7 +50,7 @@ pub fn spawn_state_poller(
 
         loop {
             tick.tick().await;
-            match sidecar.state().await {
+            match sidecar.state_fast().await {
                 Ok(hw_state) => {
                     if consecutive_failures > 0 {
                         info!(
@@ -72,7 +77,7 @@ pub fn spawn_state_poller(
                         warn!(
                             error = %e,
                             consecutive_failures,
-                            "sidecar /state poll failed (suppressing further identical errors for up to 60s)"
+                            "sidecar /state/fast poll failed (suppressing further identical errors for up to 60s)"
                         );
                         last_failure_log = now;
                     }
@@ -115,7 +120,7 @@ mod tests {
     async fn poller_updates_joint_readings_within_200ms() {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
-            .and(path("/state"))
+            .and(path("/state/fast"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "joints": [
                     {"name": "shoulder_pan", "position": 0.5, "velocity": 0.1, "effort": 0.0, "simulated": false},
@@ -160,7 +165,7 @@ mod tests {
     async fn poller_survives_sidecar_500() {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
-            .and(path("/state"))
+            .and(path("/state/fast"))
             .respond_with(ResponseTemplate::new(500).set_body_string("boom"))
             .mount(&server)
             .await;

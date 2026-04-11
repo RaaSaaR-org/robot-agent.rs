@@ -88,11 +88,35 @@ impl SidecarClient {
         self.send::<B, T>(Method::POST, path, Some(body)).await
     }
 
-    /// `GET /state` — current joint observation. This is the only sidecar
-    /// endpoint the daemon polls on a schedule; health is derived from
-    /// whether `/state` succeeds.
+    /// `GET /state` — current joint observation. Calling this triggers
+    /// the sidecar's `disable_torque()` side effect after reading, which
+    /// makes the arm limp — safe for the 500ms polling cadence but NOT
+    /// safe inside the 5 Hz closed-loop runner. The runner calls
+    /// [`state_fast`] instead.
     pub async fn state(&self) -> Result<SidecarState> {
         self.get("/state").await
+    }
+
+    /// `GET /state/fast` — same joint observation shape as [`state`] but
+    /// the sidecar skips the `disable_torque()` post-read so the arm
+    /// holds position between iterations. Closed-loop runner uses this.
+    pub async fn state_fast(&self) -> Result<SidecarState> {
+        self.get("/state/fast").await
+    }
+
+    /// `GET /cameras` — list of camera names the sidecar knows about.
+    /// Called once at skill startup so the runner knows which cameras to
+    /// snapshot.
+    pub async fn list_cameras(&self) -> Result<Vec<String>> {
+        let resp: CamerasList = self.get("/cameras").await?;
+        Ok(resp.cameras)
+    }
+
+    /// `GET /cameras/:name/snapshot` — one-shot JPEG of the named camera
+    /// as a base64 string, with width/height. The runner calls this once
+    /// per camera per control tick.
+    pub async fn camera_snapshot(&self, name: &str) -> Result<CameraFrame> {
+        self.get(&format!("/cameras/{name}/snapshot")).await
     }
 
     /// `POST /action` — flat `{joint_name: degrees}` body. Returns `{ok: bool}`.
@@ -193,6 +217,26 @@ impl JointReadings {
     pub async fn snapshot(&self) -> Option<Vec<ApiJointState>> {
         self.inner.read().await.clone()
     }
+}
+
+/// One-shot camera frame from `GET /cameras/:name/snapshot`. The
+/// `image_b64` is a base64-encoded JPEG ready to pass straight into the
+/// vla-server `/predict` request.
+#[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)] // width/height consumed by debugging / future visualizers
+pub struct CameraFrame {
+    pub image_b64: String,
+    pub width: u32,
+    pub height: u32,
+    pub camera: String,
+}
+
+/// Private helper for deserializing `GET /cameras`; `list_cameras`
+/// extracts the `cameras` vec and discards width/height (those are
+/// per-frame anyway).
+#[derive(Debug, Clone, Deserialize)]
+struct CamerasList {
+    cameras: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -353,6 +397,61 @@ mod tests {
         let v = client.vla_status().await.unwrap();
         assert_eq!(v["active"], true);
         assert_eq!(v["step"], 42);
+    }
+
+    #[tokio::test]
+    async fn state_fast_uses_fast_path() {
+        let (client, server) = client().await;
+        Mock::given(method("GET"))
+            .and(path("/state/fast"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "joints": [
+                    {"name": "shoulder_pan", "position": 1.23, "velocity": 0.0, "effort": 0.0, "simulated": false}
+                ],
+                "timestamp": 0.0,
+                "simulated": false
+            })))
+            .mount(&server)
+            .await;
+        let s = client.state_fast().await.unwrap();
+        assert_eq!(s.joints.len(), 1);
+        assert!((s.joints[0].position - 1.23).abs() < 1e-9);
+    }
+
+    #[tokio::test]
+    async fn list_cameras_returns_names_only() {
+        let (client, server) = client().await;
+        Mock::given(method("GET"))
+            .and(path("/cameras"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "cameras": ["wrist", "top"],
+                "width": 320,
+                "height": 240
+            })))
+            .mount(&server)
+            .await;
+        let cams = client.list_cameras().await.unwrap();
+        assert_eq!(cams, vec!["wrist", "top"]);
+    }
+
+    #[tokio::test]
+    async fn camera_snapshot_path_and_decode() {
+        let (client, server) = client().await;
+        Mock::given(method("GET"))
+            .and(path("/cameras/wrist/snapshot"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "image_b64": "Zm9v",
+                "width": 320,
+                "height": 240,
+                "camera": "wrist"
+            })))
+            .mount(&server)
+            .await;
+        let frame = client.camera_snapshot("wrist").await.unwrap();
+        assert_eq!(frame.image_b64, "Zm9v");
+        assert_eq!(frame.width, 320);
+        assert_eq!(frame.height, 240);
+        assert_eq!(frame.camera, "wrist");
     }
 
     #[tokio::test]

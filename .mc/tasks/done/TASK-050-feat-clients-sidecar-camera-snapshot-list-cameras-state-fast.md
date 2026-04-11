@@ -4,7 +4,7 @@ aliases:
 - TASK-050
 title: 'feat: clients/sidecar — camera_snapshot, list_cameras, state_fast'
 slug: feat-clients-sidecar-camera-snapshot-list-cameras-state-fast
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -17,6 +17,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 
 # feat: clients/sidecar — camera_snapshot, list_cameras, state_fast
