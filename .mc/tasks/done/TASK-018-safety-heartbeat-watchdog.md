@@ -4,7 +4,7 @@ aliases:
 - TASK-018
 title: 'agent: safety heartbeat watchdog (ISO 10218-1 communication timeout)'
 slug: safety-heartbeat-watchdog
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -15,11 +15,13 @@ tags:
 - safety
 sprint: ''
 depends_on:
-- '[[TASK-013]]'
+- "[[TASK-013]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # agent: safety heartbeat watchdog
 
@@ -57,3 +59,4 @@ Idempotent — once e-stopped, the watchdog stops triggering until reset.
 
 - `cargo test -p robot_agent` — set `last_heartbeat` to 31s ago, run one watchdog tick, assert e-stopped + violation recorded; reset, set heartbeat to now, tick, assert still safe.
 - Latency test: assert e-stop reacts within 2s of crossing the 30s threshold.
+%% mc-links: [[TASK-013]] %%

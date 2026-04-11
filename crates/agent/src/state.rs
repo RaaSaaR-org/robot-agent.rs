@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use robot_agent_api::types::{
     CommandPriority, EStopState, EStopStatus, OperatingMode, PushedTask, Robot, RobotCommand,
@@ -297,7 +297,12 @@ pub struct SafetyState {
 struct SafetyStateInner {
     estop: EStopState,
     operating_mode: OperatingMode,
+    /// ISO 8601 string for the wire format.
     last_server_heartbeat: Option<String>,
+    /// Monotonic timestamp for the watchdog. Matches
+    /// `last_server_heartbeat` but stored as `Instant` so age math is
+    /// trivial and unaffected by wall-clock jumps.
+    last_server_heartbeat_at: Option<Instant>,
     server_connected: bool,
     warnings: Vec<String>,
 }
@@ -309,6 +314,7 @@ impl SafetyState {
                 estop: armed_estop(),
                 operating_mode: OperatingMode::Automatic,
                 last_server_heartbeat: None,
+                last_server_heartbeat_at: None,
                 server_connected: false,
                 warnings: Vec::new(),
             })),
@@ -341,14 +347,42 @@ impl SafetyState {
     }
 
     /// Record a server heartbeat. Server connectivity flips to `true` on the
-    /// first heartbeat and stays there until the watchdog (TASK-018) clears
-    /// it after a timeout.
+    /// first heartbeat and stays there until the watchdog clears it after a
+    /// timeout.
     pub async fn record_heartbeat(&self) -> String {
         let now = iso8601_now();
         let mut s = self.inner.write().await;
         s.last_server_heartbeat = Some(now.clone());
+        s.last_server_heartbeat_at = Some(Instant::now());
         s.server_connected = true;
         now
+    }
+
+    /// Age since the last heartbeat. `None` if no heartbeat has ever been
+    /// received — the watchdog treats this as "in grace period" and does
+    /// not trigger, so a fresh daemon without a connected server doesn't
+    /// spurious-e-stop itself at T+30s.
+    pub async fn heartbeat_age(&self) -> Option<Duration> {
+        self.inner
+            .read()
+            .await
+            .last_server_heartbeat_at
+            .map(|t| t.elapsed())
+    }
+
+    /// Whether the e-stop is currently latched.
+    pub async fn is_triggered(&self) -> bool {
+        matches!(
+            self.inner.read().await.estop.status,
+            EStopStatus::Triggered
+        )
+    }
+
+    /// Clear the `server_connected` flag. Called by the watchdog on timeout
+    /// so the next heartbeat is treated as a fresh reconnection.
+    pub async fn mark_server_disconnected(&self) {
+        let mut s = self.inner.write().await;
+        s.server_connected = false;
     }
 
     /// Trigger an e-stop. Idempotent: re-triggering an already-triggered

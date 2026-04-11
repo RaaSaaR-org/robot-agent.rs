@@ -76,6 +76,15 @@ async fn main() -> Result<()> {
         Duration::from_millis(500),
     );
 
+    // Spawn the ISO 10218-1 heartbeat watchdog. Grace period until the
+    // first server heartbeat arrives; then a 30s timeout triggers a
+    // system e-stop.
+    safety::spawn_watchdog(
+        app_state.clone(),
+        safety::DEFAULT_HEARTBEAT_TIMEOUT,
+        Duration::from_secs(1),
+    );
+
     let app = build_router(app_state);
 
     let addr = format!("0.0.0.0:{port}");
