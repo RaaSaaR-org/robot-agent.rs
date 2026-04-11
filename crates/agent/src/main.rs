@@ -11,6 +11,7 @@ mod hardware;
 mod safety;
 mod state;
 mod telemetry;
+mod util;
 
 use anyhow::Result;
 use tokio::net::TcpListener;

@@ -4,7 +4,7 @@ aliases:
 - TASK-045
 title: 'refactor: extract time helpers + split state.rs'
 slug: refactor-extract-time-helpers-split-state-rs
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -17,6 +17,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 
 # refactor: extract time helpers + split state.rs

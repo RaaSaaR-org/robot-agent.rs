@@ -10,7 +10,7 @@ use robot_agent_api::types::{
 };
 
 use super::AppState;
-use crate::state::iso8601_now;
+use crate::util::time::iso8601_now;
 
 /// `GET /health` — top-level plain-text liveness probe. Not part of the
 /// NeoDEM contract; used by Docker/k8s healthchecks and during development.

@@ -89,7 +89,7 @@ pub fn spawn_watchdog(
                     s.status = RobotStatus::Error;
                     s.current_task_name =
                         Some("Safety: communication timeout".to_string());
-                    s.updated_at = crate::state::iso8601_now();
+                    s.updated_at = crate::util::time::iso8601_now();
                 }
             }
         }

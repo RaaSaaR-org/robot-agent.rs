@@ -238,7 +238,7 @@ pub fn spawn_polling_loop(
                         .collect();
                     joint_readings.replace(joints).await;
                     let mut s = state.write().await;
-                    s.last_seen = crate::state::iso8601_now();
+                    s.last_seen = crate::util::time::iso8601_now();
                 }
                 Err(e) => {
                     consecutive_failures += 1;

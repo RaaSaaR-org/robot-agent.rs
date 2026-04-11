@@ -136,7 +136,7 @@ pub async fn post_estop(
         let mut s = app.state.write().await;
         s.status = RobotStatus::Error;
         s.current_task_name = Some("Emergency stop".to_string());
-        s.updated_at = crate::state::iso8601_now();
+        s.updated_at = crate::util::time::iso8601_now();
     }
 
     // Server heartbeat is implicit on receiving any safety call (matches TS
@@ -187,7 +187,7 @@ pub async fn post_estop_reset(
             s.status = RobotStatus::Online;
         }
         s.current_task_name = None;
-        s.updated_at = crate::state::iso8601_now();
+        s.updated_at = crate::util::time::iso8601_now();
     }
 
     Ok(Json(EStopResponse {

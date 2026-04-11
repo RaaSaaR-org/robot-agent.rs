@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use robot_agent_api::types::{PowerSource, RobotTelemetry, RobotType};
 use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 
-use crate::state::iso8601_now;
+use crate::util::time::iso8601_now;
 
 /// Cached `sysinfo::System` plus the robot identity. Held in `AppState` so
 /// snapshots are cheap; sysinfo deltas need at least one prior refresh, so
