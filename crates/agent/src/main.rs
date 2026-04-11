@@ -9,17 +9,16 @@
 //! - `state/`    — shared runtime state (robot, commands, tasks, safety)
 //! - `loops/`    — singleton background tasks (state_poller,
 //!                 safety_watchdog, task_worker)
-//! - `telemetry.rs` — host metrics via sysinfo (will be renamed to
-//!                 `host_metrics` in TASK-048)
+//! - `host_metrics.rs` — host CPU/RAM/temp via sysinfo
 //! - `util/`     — time helpers
 
 mod api;
 mod clients;
 mod config;
 mod embodiment;
+mod host_metrics;
 mod loops;
 mod state;
-mod telemetry;
 mod util;
 
 use std::time::Duration;
@@ -31,8 +30,8 @@ use tracing::info;
 use crate::api::{build_router, AppState};
 use crate::clients::sidecar::SidecarClient;
 use crate::config::Config;
+use crate::host_metrics::HostMetrics;
 use crate::state::SharedState;
-use crate::telemetry::{parse_robot_type, Telemetry};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -59,14 +58,11 @@ async fn main() -> Result<()> {
     );
 
     let sidecar = SidecarClient::new(&config.hardware_sidecar_url)?;
-    let telemetry = Telemetry::new(
-        config.robot_id.clone(),
-        parse_robot_type(&config.robot_type),
-    );
+    let host_metrics = HostMetrics::from_config(&config);
 
     let state = SharedState::from_config(&config);
     let port = config.port;
-    let app_state = AppState::new(config, state, embodiment, sidecar, telemetry);
+    let app_state = AppState::new(config, state, embodiment, sidecar, host_metrics);
 
     // Spawn all three singleton background loops before binding the
     // listener. Any tasks pushed during startup are picked up immediately.

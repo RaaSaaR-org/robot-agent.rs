@@ -23,8 +23,8 @@ use robot_agent_api::types::AgentCard;
 use crate::clients::sidecar::{JointReadings, SidecarClient};
 use crate::config::Config;
 use crate::embodiment::Embodiment;
+use crate::host_metrics::HostMetrics;
 use crate::state::{CommandLog, SafetyState, SharedState, TaskQueue};
-use crate::telemetry::Telemetry;
 
 /// Axum app state. Cloned cheaply per request via the `State<AppState>`
 /// extractor. `Config` and `Embodiment` are read-only after startup so they
@@ -36,7 +36,7 @@ pub struct AppState {
     pub state: SharedState,
     pub embodiment: Arc<Embodiment>,
     pub sidecar: SidecarClient,
-    pub telemetry: Arc<Telemetry>,
+    pub host_metrics: Arc<HostMetrics>,
     pub commands: CommandLog,
     pub tasks: TaskQueue,
     pub safety_state: SafetyState,
@@ -50,7 +50,7 @@ impl AppState {
         state: SharedState,
         embodiment: Embodiment,
         sidecar: SidecarClient,
-        telemetry: Telemetry,
+        host_metrics: HostMetrics,
     ) -> Self {
         let agent_card = agent_card::build(&config);
         Self {
@@ -58,7 +58,7 @@ impl AppState {
             state,
             embodiment: Arc::new(embodiment),
             sidecar,
-            telemetry: Arc::new(telemetry),
+            host_metrics: Arc::new(host_metrics),
             commands: CommandLog::new(),
             tasks: TaskQueue::new(),
             safety_state: SafetyState::new(),

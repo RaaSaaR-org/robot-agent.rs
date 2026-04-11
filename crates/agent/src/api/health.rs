@@ -67,7 +67,7 @@ mod tests {
     use crate::embodiment::load_so101;
     use crate::clients::sidecar::SidecarClient;
     use crate::state::SharedState;
-    use crate::telemetry::{parse_robot_type, Telemetry};
+    use crate::host_metrics::HostMetrics;
     use axum_test::TestServer;
     use robot_agent_api::types::{
         HealthResponse, PowerSource, RegistrationInfo, RobotStatus,
@@ -99,9 +99,8 @@ mod tests {
         let state = SharedState::from_config(&cfg);
         let embodiment = load_so101().unwrap();
         let sidecar = SidecarClient::new(&cfg.hardware_sidecar_url).unwrap();
-        let telemetry =
-            Telemetry::new(cfg.robot_id.clone(), parse_robot_type(&cfg.robot_type));
-        let app_state = AppState::new(cfg, state, embodiment, sidecar, telemetry);
+        let host_metrics = HostMetrics::from_config(&cfg);
+        let app_state = AppState::new(cfg, state, embodiment, sidecar, host_metrics);
         TestServer::new(build_router(app_state)).unwrap()
     }
 

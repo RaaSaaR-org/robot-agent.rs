@@ -103,7 +103,7 @@ mod tests {
     use crate::config::Config;
     use crate::embodiment::load_so101;
     use crate::state::SharedState;
-    use crate::telemetry::{parse_robot_type, Telemetry};
+    use crate::host_metrics::HostMetrics;
     use robot_agent_api::types::EStopStatus;
 
     fn test_app() -> AppState {
@@ -128,9 +128,8 @@ mod tests {
         let state = SharedState::from_config(&cfg);
         let embodiment = load_so101().unwrap();
         let sidecar = SidecarClient::new(&cfg.hardware_sidecar_url).unwrap();
-        let telemetry =
-            Telemetry::new(cfg.robot_id.clone(), parse_robot_type(&cfg.robot_type));
-        AppState::new(cfg, state, embodiment, sidecar, telemetry)
+        let host_metrics = HostMetrics::from_config(&cfg);
+        AppState::new(cfg, state, embodiment, sidecar, host_metrics)
     }
 
     #[tokio::test]
