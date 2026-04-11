@@ -1,0 +1,18 @@
+[Unit]
+Description=NeoDEM SO-101 Hardware Sidecar (Python)
+After=network.target
+
+[Service]
+Type=simple
+User=robot
+# The sidecar lives in the legacy robot-management-system checkout because
+# it depends on lerobot's Python package layout. Override SO101_VENV in the
+# .env file if your venv is somewhere else.
+WorkingDirectory=/home/robot/robot-management-system/robot-agent
+EnvironmentFile=-/home/robot/robot-agent.rs/.env
+ExecStart=/bin/sh -c 'exec ${SO101_VENV:-/home/robot/so101-env}/bin/python hardware/so101_sidecar.py'
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -4,7 +4,7 @@ aliases:
 - TASK-030
 title: 'deploy: systemd unit + install script (drop-in for neodem-so101.service)'
 slug: systemd-unit-install
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,11 +14,12 @@ tags:
 - deploy
 sprint: ''
 depends_on:
-- '[[TASK-029]]'
+- "[[TASK-029]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
 
 # deploy: systemd unit + install script
 
@@ -82,3 +83,4 @@ sudo systemctl enable --now neodem-so101
 - Dry-run on a test Pi: `systemctl status neodem-so101` shows active, `journalctl -u neodem-so101 -f` shows the bind log, `curl localhost:41243/health → ok`.
 - Kill the daemon, observe systemd restart it within 5s.
 - Stop the sidecar, observe the daemon either crash + restart or report sidecar errors in logs (depending on TASK-007 retry behavior).
+%% mc-links: [[TASK-029]] %%

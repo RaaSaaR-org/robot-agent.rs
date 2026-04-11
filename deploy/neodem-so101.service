@@ -1,0 +1,17 @@
+[Unit]
+Description=NeoDEM SO-101 Robot Agent (Rust)
+After=network-online.target neodem-so101-sidecar.service
+Wants=network-online.target
+Requires=neodem-so101-sidecar.service
+
+[Service]
+Type=simple
+User=robot
+WorkingDirectory=/home/robot/robot-agent.rs
+EnvironmentFile=/home/robot/robot-agent.rs/.env
+ExecStart=/home/robot/robot-agent.rs/bin/robot-agent
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
