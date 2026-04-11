@@ -4,7 +4,7 @@ aliases:
 - TASK-032
 title: 'tests: end-to-end roboctl ↔ robot-agent'
 slug: e2e-roboctl-against-agent
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -15,12 +15,13 @@ tags:
 - testing
 sprint: ''
 depends_on:
-- '[[TASK-027]]'
-- '[[TASK-031]]'
+- "[[TASK-027]]"
+- "[[TASK-031]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
 
 # tests: roboctl ↔ daemon E2E
 
@@ -48,3 +49,4 @@ TASK-031 covers the daemon. This covers the **wire format match** between roboct
 ## Test Strategy
 
 This task is the test. Verification: `cargo test --test e2e` is green and exercises every subcommand from TASK-021..026.
+%% mc-links: [[TASK-027]] [[TASK-031]] %%
