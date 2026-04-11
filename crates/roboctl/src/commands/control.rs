@@ -20,6 +20,7 @@ use robot_agent_api::types::{
 use serde_json::{json, Value};
 
 use crate::cli::OutputFormat;
+use crate::output::{error as error_text, kv_table, muted, status_color, use_colors};
 
 /// `roboctl move <x> <y> [--zone Z] [--floor F]`.
 pub async fn run_move(
@@ -30,6 +31,7 @@ pub async fn run_move(
     y: f64,
     zone: Option<String>,
     floor: Option<String>,
+    no_color: bool,
 ) -> Result<()> {
     let mut destination: HashMap<String, Value> = HashMap::new();
     destination.insert("x".to_string(), json!(x));
@@ -49,6 +51,7 @@ pub async fn run_move(
         CommandType::Move,
         Some(payload),
         None,
+        no_color,
     )
     .await
 }
@@ -57,8 +60,9 @@ pub async fn run_stop(
     client: &RobotAgentClient,
     robot_id: Option<&str>,
     format: OutputFormat,
+    no_color: bool,
 ) -> Result<()> {
-    execute(client, robot_id, format, CommandType::Stop, None, None).await
+    execute(client, robot_id, format, CommandType::Stop, None, None, no_color).await
 }
 
 pub async fn run_emergency_stop(
@@ -66,6 +70,7 @@ pub async fn run_emergency_stop(
     robot_id: Option<&str>,
     format: OutputFormat,
     reason: Option<String>,
+    no_color: bool,
 ) -> Result<()> {
     eprintln!("! EMERGENCY STOP !");
     let payload = reason.map(|r| {
@@ -80,6 +85,7 @@ pub async fn run_emergency_stop(
         CommandType::EmergencyStop,
         payload,
         Some(CommandPriority::Critical),
+        no_color,
     )
     .await
 }
@@ -89,6 +95,7 @@ pub async fn run_pickup(
     robot_id: Option<&str>,
     format: OutputFormat,
     object_id: String,
+    no_color: bool,
 ) -> Result<()> {
     // Match the TS validation exactly — alphanumeric + space + hyphen +
     // underscore. Prevents a typo like `pickup $(rm -rf /)` from
@@ -110,6 +117,7 @@ pub async fn run_pickup(
         CommandType::Pickup,
         Some(payload),
         None,
+        no_color,
     )
     .await
 }
@@ -118,22 +126,25 @@ pub async fn run_drop(
     client: &RobotAgentClient,
     robot_id: Option<&str>,
     format: OutputFormat,
+    no_color: bool,
 ) -> Result<()> {
-    execute(client, robot_id, format, CommandType::Drop, None, None).await
+    execute(client, robot_id, format, CommandType::Drop, None, None, no_color).await
 }
 
 pub async fn run_charge(
     client: &RobotAgentClient,
     robot_id: Option<&str>,
     format: OutputFormat,
+    no_color: bool,
 ) -> Result<()> {
-    execute(client, robot_id, format, CommandType::Charge, None, None).await
+    execute(client, robot_id, format, CommandType::Charge, None, None, no_color).await
 }
 
 pub async fn run_home(
     client: &RobotAgentClient,
     robot_id: Option<&str>,
     format: OutputFormat,
+    no_color: bool,
 ) -> Result<()> {
     execute(
         client,
@@ -142,12 +153,14 @@ pub async fn run_home(
         CommandType::ReturnHome,
         None,
         None,
+        no_color,
     )
     .await
 }
 
 /// Shared execute path. All seven public entry points funnel through
 /// here.
+#[allow(clippy::too_many_arguments)]
 async fn execute(
     client: &RobotAgentClient,
     robot_id: Option<&str>,
@@ -155,6 +168,7 @@ async fn execute(
     command_type: CommandType,
     payload: Option<HashMap<String, Value>>,
     priority: Option<CommandPriority>,
+    no_color: bool,
 ) -> Result<()> {
     let id = resolve_robot_id(client, robot_id).await?;
     let req = RobotCommandRequest {
@@ -166,7 +180,7 @@ async fn execute(
         .post_command(&id, &req)
         .await
         .with_context(|| format!("failed to POST /api/v1/robots/{id}/command"))?;
-    print(&cmd, format)?;
+    print(&cmd, format, no_color)?;
     Ok(())
 }
 
@@ -184,7 +198,7 @@ async fn resolve_robot_id(
     Ok(health.robot_id)
 }
 
-fn print(cmd: &RobotCommand, format: OutputFormat) -> Result<()> {
+fn print(cmd: &RobotCommand, format: OutputFormat, no_color: bool) -> Result<()> {
     match format {
         OutputFormat::Json => {
             println!("{}", serde_json::to_string_pretty(cmd)?);
@@ -205,21 +219,27 @@ fn print(cmd: &RobotCommand, format: OutputFormat) -> Result<()> {
             );
         }
         OutputFormat::Table => {
-            println!("Command ID:    {}", cmd.id);
-            println!("Robot ID:      {}", cmd.robot_id);
-            println!("Type:          {:?}", cmd.command_type);
-            println!("Status:        {:?}", cmd.status);
-            println!("Priority:      {:?}", cmd.priority);
-            println!("Created:       {}", cmd.created_at);
+            let colors = use_colors(no_color);
+            let mut t = kv_table();
+            t.add_row(vec![muted("Command ID", colors), cmd.id.clone()]);
+            t.add_row(vec![muted("Robot ID", colors), cmd.robot_id.clone()]);
+            t.add_row(vec![muted("Type", colors), format!("{:?}", cmd.command_type)]);
+            t.add_row(vec![
+                muted("Status", colors),
+                status_color(&format!("{:?}", cmd.status), colors),
+            ]);
+            t.add_row(vec![muted("Priority", colors), format!("{:?}", cmd.priority)]);
+            t.add_row(vec![muted("Created", colors), cmd.created_at.clone()]);
             if let Some(s) = &cmd.started_at {
-                println!("Started:       {s}");
+                t.add_row(vec![muted("Started", colors), s.clone()]);
             }
             if let Some(c) = &cmd.completed_at {
-                println!("Completed:     {c}");
+                t.add_row(vec![muted("Completed", colors), c.clone()]);
             }
             if let Some(e) = &cmd.error_message {
-                println!("Error:         {e}");
+                t.add_row(vec![muted("Error", colors), error_text(e, colors)]);
             }
+            println!("{t}");
         }
     }
     Ok(())

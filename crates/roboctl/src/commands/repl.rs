@@ -30,6 +30,7 @@ pub async fn run(
     base_url: String,
     default_robot_id: Option<String>,
     default_format: OutputFormat,
+    default_no_color: bool,
 ) -> Result<()> {
     println!("\nroboctl interactive mode");
     println!("target: {base_url}");
@@ -112,6 +113,9 @@ pub async fn run(
                 if cli.robot.is_none() {
                     cli.robot = default_robot_id.clone();
                 }
+                if !cli.no_color {
+                    cli.no_color = default_no_color;
+                }
                 // If the user didn't set a format for this specific
                 // line, fall through to the default.
                 if matches!(cli.format, OutputFormat::Table)
@@ -166,35 +170,74 @@ async fn run_one(cli: Cli) -> Result<()> {
     let client = robot_agent_api::client::RobotAgentClient::new(url)?;
     let robot_id = cli.robot.clone();
     let format = cli.format;
+    let no_color = cli.no_color;
 
     match cli.command {
         None => Ok(()),
-        Some(Command::Health) => health::run(&client, format).await,
+        Some(Command::Health) => health::run(&client, format, no_color).await,
         Some(Command::Status) => {
-            status::run(&client, robot_id.as_deref(), format).await
+            status::run(&client, robot_id.as_deref(), format, no_color).await
         }
         Some(Command::Telemetry { watch, interval }) => {
-            telemetry::run(&client, robot_id.as_deref(), format, watch, interval).await
+            telemetry::run(
+                &client,
+                robot_id.as_deref(),
+                format,
+                watch,
+                interval,
+                no_color,
+            )
+            .await
         }
         Some(Command::History { page, limit }) => {
-            history::run(&client, robot_id.as_deref(), format, page, limit).await
-        }
-        Some(Command::Move { x, y, zone, floor }) => {
-            control::run_move(&client, robot_id.as_deref(), format, x, y, zone, floor)
+            history::run(&client, robot_id.as_deref(), format, page, limit, no_color)
                 .await
         }
-        Some(Command::Stop) => control::run_stop(&client, robot_id.as_deref(), format).await,
+        Some(Command::Move { x, y, zone, floor }) => {
+            control::run_move(
+                &client,
+                robot_id.as_deref(),
+                format,
+                x,
+                y,
+                zone,
+                floor,
+                no_color,
+            )
+            .await
+        }
+        Some(Command::Stop) => {
+            control::run_stop(&client, robot_id.as_deref(), format, no_color).await
+        }
         Some(Command::EmergencyStop { reason }) => {
-            control::run_emergency_stop(&client, robot_id.as_deref(), format, reason).await
+            control::run_emergency_stop(
+                &client,
+                robot_id.as_deref(),
+                format,
+                reason,
+                no_color,
+            )
+            .await
         }
         Some(Command::Pickup { object_id }) => {
-            control::run_pickup(&client, robot_id.as_deref(), format, object_id).await
+            control::run_pickup(
+                &client,
+                robot_id.as_deref(),
+                format,
+                object_id,
+                no_color,
+            )
+            .await
         }
-        Some(Command::Drop) => control::run_drop(&client, robot_id.as_deref(), format).await,
+        Some(Command::Drop) => {
+            control::run_drop(&client, robot_id.as_deref(), format, no_color).await
+        }
         Some(Command::Charge) => {
-            control::run_charge(&client, robot_id.as_deref(), format).await
+            control::run_charge(&client, robot_id.as_deref(), format, no_color).await
         }
-        Some(Command::Home) => control::run_home(&client, robot_id.as_deref(), format).await,
+        Some(Command::Home) => {
+            control::run_home(&client, robot_id.as_deref(), format, no_color).await
+        }
         Some(Command::Robot(sub)) => match sub {
             RobotCommand::Add {
                 name,
@@ -218,7 +261,7 @@ async fn run_one(cli: Cli) -> Result<()> {
                 )
                 .await
             }
-            RobotCommand::List => robot_cmd::run_list().await,
+            RobotCommand::List => robot_cmd::run_list(no_color).await,
             RobotCommand::Show { name } => robot_cmd::run_show(name).await,
             RobotCommand::Remove { name } => robot_cmd::run_remove(name).await,
         },

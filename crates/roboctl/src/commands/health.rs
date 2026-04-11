@@ -10,17 +10,22 @@ use robot_agent_api::client::RobotAgentClient;
 use robot_agent_api::types::HealthResponse;
 
 use crate::cli::OutputFormat;
+use crate::output::{battery_text, kv_table, muted, status_color, use_colors};
 
-pub async fn run(client: &RobotAgentClient, format: OutputFormat) -> Result<()> {
+pub async fn run(
+    client: &RobotAgentClient,
+    format: OutputFormat,
+    no_color: bool,
+) -> Result<()> {
     let health = client
         .api_health()
         .await
         .context("failed to fetch /api/v1/health")?;
-    print(&health, format)?;
+    print(&health, format, no_color)?;
     Ok(())
 }
 
-fn print(health: &HealthResponse, format: OutputFormat) -> Result<()> {
+fn print(health: &HealthResponse, format: OutputFormat, no_color: bool) -> Result<()> {
     match format {
         OutputFormat::Json => {
             println!("{}", serde_json::to_string_pretty(health)?);
@@ -29,18 +34,23 @@ fn print(health: &HealthResponse, format: OutputFormat) -> Result<()> {
             println!("{} {}", health.status, health.robot_id);
         }
         OutputFormat::Table => {
-            // Minimal key/value pairs until TASK-028's table printer.
-            println!("Status:        {}", health.status);
-            println!("Robot ID:      {}", health.robot_id);
-            println!("Robot Status:  {:?}", health.robot_status);
-            match health.battery_level {
-                Some(b) => println!("Battery:       {b:.0}%"),
-                None => println!("Battery:       — (AC powered)"),
-            }
+            let colors = use_colors(no_color);
+            let mut t = kv_table();
+            t.add_row(vec![muted("Status", colors), status_color(&health.status, colors)]);
+            t.add_row(vec![muted("Robot ID", colors), health.robot_id.clone()]);
+            t.add_row(vec![
+                muted("Robot Status", colors),
+                status_color(&format!("{:?}", health.robot_status), colors),
+            ]);
+            t.add_row(vec![
+                muted("Battery", colors),
+                battery_text(health.battery_level, colors),
+            ]);
             if let Some(ps) = &health.power_source {
-                println!("Power Source:  {ps:?}");
+                t.add_row(vec![muted("Power Source", colors), format!("{ps:?}")]);
             }
-            println!("Timestamp:     {}", health.timestamp);
+            t.add_row(vec![muted("Timestamp", colors), health.timestamp.clone()]);
+            println!("{t}");
         }
     }
     Ok(())

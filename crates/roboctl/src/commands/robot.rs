@@ -6,6 +6,7 @@
 
 use anyhow::{Context, Result};
 
+use crate::output::{header_table, use_colors};
 use crate::registry::{self, RobotProfile, TeleopConfig};
 
 /// `roboctl robot add <name> --type T --port P [...]`
@@ -62,7 +63,7 @@ pub async fn run_add(
     Ok(())
 }
 
-pub async fn run_list() -> Result<()> {
+pub async fn run_list(no_color: bool) -> Result<()> {
     let reg = registry::load()?;
     if reg.robots.is_empty() {
         println!("No robot profiles configured.");
@@ -71,22 +72,23 @@ pub async fn run_list() -> Result<()> {
         );
         return Ok(());
     }
-    println!(
-        "{:<16}  {:<20}  {:<18}  {:<16}  TELEOP",
-        "NAME", "TYPE", "PORT", "ID"
-    );
-    println!("{}", "-".repeat(88));
+    let _colors = use_colors(no_color);
+    let mut t = header_table(&["NAME", "TYPE", "PORT", "ID", "TELEOP"]);
     for (name, p) in &reg.robots {
         let teleop = p
             .teleop
             .as_ref()
             .map(|t| format!("{} @ {}", t.teleop_type, t.port))
             .unwrap_or_else(|| "—".to_string());
-        println!(
-            "{name:<16}  {:<20}  {:<18}  {:<16}  {teleop}",
-            p.robot_type, p.port, p.id
-        );
+        t.add_row(vec![
+            name.clone(),
+            p.robot_type.clone(),
+            p.port.clone(),
+            p.id.clone(),
+            teleop,
+        ]);
     }
+    println!("{t}");
     Ok(())
 }
 

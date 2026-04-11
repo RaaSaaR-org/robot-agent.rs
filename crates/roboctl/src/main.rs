@@ -8,6 +8,7 @@
 mod cli;
 mod commands;
 mod config;
+mod output;
 mod registry;
 
 use anyhow::Context;
@@ -39,6 +40,7 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
     // built-in default.
     let resolved_url = resolve_url(args.url.as_deref(), &user_cfg);
     let format = args.format;
+    let no_color = args.no_color;
 
     // Resolve the robot id the same way — CLI flag → user config.
     // Commands that need auto-discovery (status) hit /api/v1/health
@@ -52,16 +54,16 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
         None => {
             // No subcommand → drop into the interactive REPL. Matches
             // the TS `roboctl` default behavior.
-            commands::repl::run(resolved_url, robot_id, format).await?;
+            commands::repl::run(resolved_url, robot_id, format, no_color).await?;
             return Ok(());
         }
         Some(Command::Health) => {
             let client = build_client(&resolved_url)?;
-            commands::health::run(&client, format).await?;
+            commands::health::run(&client, format, no_color).await?;
         }
         Some(Command::Status) => {
             let client = build_client(&resolved_url)?;
-            commands::status::run(&client, robot_id.as_deref(), format).await?;
+            commands::status::run(&client, robot_id.as_deref(), format, no_color).await?;
         }
         Some(Command::Telemetry { watch, interval }) => {
             let client = build_client(&resolved_url)?;
@@ -71,13 +73,21 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
                 format,
                 watch,
                 interval,
+                no_color,
             )
             .await?;
         }
         Some(Command::History { page, limit }) => {
             let client = build_client(&resolved_url)?;
-            commands::history::run(&client, robot_id.as_deref(), format, page, limit)
-                .await?;
+            commands::history::run(
+                &client,
+                robot_id.as_deref(),
+                format,
+                page,
+                limit,
+                no_color,
+            )
+            .await?;
         }
         Some(Command::Move { x, y, zone, floor }) => {
             let client = build_client(&resolved_url)?;
@@ -89,12 +99,14 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
                 y,
                 zone,
                 floor,
+                no_color,
             )
             .await?;
         }
         Some(Command::Stop) => {
             let client = build_client(&resolved_url)?;
-            commands::control::run_stop(&client, robot_id.as_deref(), format).await?;
+            commands::control::run_stop(&client, robot_id.as_deref(), format, no_color)
+                .await?;
         }
         Some(Command::EmergencyStop { reason }) => {
             let client = build_client(&resolved_url)?;
@@ -103,6 +115,7 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
                 robot_id.as_deref(),
                 format,
                 reason,
+                no_color,
             )
             .await?;
         }
@@ -113,20 +126,24 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
                 robot_id.as_deref(),
                 format,
                 object_id,
+                no_color,
             )
             .await?;
         }
         Some(Command::Drop) => {
             let client = build_client(&resolved_url)?;
-            commands::control::run_drop(&client, robot_id.as_deref(), format).await?;
+            commands::control::run_drop(&client, robot_id.as_deref(), format, no_color)
+                .await?;
         }
         Some(Command::Charge) => {
             let client = build_client(&resolved_url)?;
-            commands::control::run_charge(&client, robot_id.as_deref(), format).await?;
+            commands::control::run_charge(&client, robot_id.as_deref(), format, no_color)
+                .await?;
         }
         Some(Command::Home) => {
             let client = build_client(&resolved_url)?;
-            commands::control::run_home(&client, robot_id.as_deref(), format).await?;
+            commands::control::run_home(&client, robot_id.as_deref(), format, no_color)
+                .await?;
         }
         Some(Command::Robot(sub)) => match sub {
             RobotCommand::Add {
@@ -151,7 +168,7 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
                 )
                 .await?;
             }
-            RobotCommand::List => commands::robot::run_list().await?,
+            RobotCommand::List => commands::robot::run_list(no_color).await?,
             RobotCommand::Show { name } => commands::robot::run_show(name).await?,
             RobotCommand::Remove { name } => {
                 commands::robot::run_remove(name).await?

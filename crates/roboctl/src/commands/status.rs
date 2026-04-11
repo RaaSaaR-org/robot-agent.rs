@@ -11,18 +11,20 @@ use robot_agent_api::client::RobotAgentClient;
 use robot_agent_api::types::Robot;
 
 use crate::cli::OutputFormat;
+use crate::output::{battery_text, bold, kv_table, muted, status_color, use_colors};
 
 pub async fn run(
     client: &RobotAgentClient,
     robot_id: Option<&str>,
     format: OutputFormat,
+    no_color: bool,
 ) -> Result<()> {
     let id = resolve_robot_id(client, robot_id).await?;
     let robot = client
         .get_robot(&id)
         .await
         .with_context(|| format!("failed to fetch /api/v1/robots/{id}"))?;
-    print(&robot, format)?;
+    print(&robot, format, no_color)?;
     Ok(())
 }
 
@@ -43,7 +45,7 @@ async fn resolve_robot_id(
     Ok(health.robot_id)
 }
 
-fn print(robot: &Robot, format: OutputFormat) -> Result<()> {
+fn print(robot: &Robot, format: OutputFormat, no_color: bool) -> Result<()> {
     match format {
         OutputFormat::Json => {
             println!("{}", serde_json::to_string_pretty(robot)?);
@@ -53,16 +55,9 @@ fn print(robot: &Robot, format: OutputFormat) -> Result<()> {
             println!("{} {:?} {task}", robot.id, robot.status);
         }
         OutputFormat::Table => {
-            println!("ID:            {}", robot.id);
-            println!("Name:          {}", robot.name);
-            println!("Model:         {}", robot.model);
-            println!("Status:        {:?}", robot.status);
-            match robot.battery_level {
-                Some(b) => println!("Battery:       {b:.0}%"),
-                None => println!("Battery:       — (AC powered)"),
-            }
-            println!(
-                "Location:      x={:.2} y={:.2}{}{}",
+            let colors = use_colors(no_color);
+            let location = format!(
+                "x={:.2} y={:.2}{}{}",
                 robot.location.x,
                 robot.location.y,
                 robot
@@ -78,10 +73,24 @@ fn print(robot: &Robot, format: OutputFormat) -> Result<()> {
                     .map(|f| format!(" floor={f}"))
                     .unwrap_or_default(),
             );
+            let mut t = kv_table();
+            t.add_row(vec![muted("ID", colors), robot.id.clone()]);
+            t.add_row(vec![muted("Name", colors), bold(&robot.name, colors)]);
+            t.add_row(vec![muted("Model", colors), robot.model.clone()]);
+            t.add_row(vec![
+                muted("Status", colors),
+                status_color(&format!("{:?}", robot.status), colors),
+            ]);
+            t.add_row(vec![
+                muted("Battery", colors),
+                battery_text(robot.battery_level, colors),
+            ]);
+            t.add_row(vec![muted("Location", colors), location]);
             if let Some(name) = &robot.current_task_name {
-                println!("Current Task:  {name}");
+                t.add_row(vec![muted("Current Task", colors), name.clone()]);
             }
-            println!("Last Seen:     {}", robot.last_seen);
+            t.add_row(vec![muted("Last Seen", colors), robot.last_seen.clone()]);
+            println!("{t}");
         }
     }
     Ok(())

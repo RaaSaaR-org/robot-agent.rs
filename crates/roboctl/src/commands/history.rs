@@ -11,6 +11,7 @@ use robot_agent_api::client::RobotAgentClient;
 use robot_agent_api::types::{CommandListResponse, RobotCommand};
 
 use crate::cli::OutputFormat;
+use crate::output::{header_table, status_color, use_colors};
 
 pub async fn run(
     client: &RobotAgentClient,
@@ -18,6 +19,7 @@ pub async fn run(
     format: OutputFormat,
     page: u32,
     limit: u32,
+    no_color: bool,
 ) -> Result<()> {
     if limit == 0 {
         anyhow::bail!("limit must be at least 1");
@@ -27,7 +29,7 @@ pub async fn run(
         .get_commands(&id, page, limit)
         .await
         .with_context(|| format!("failed to fetch /api/v1/robots/{id}/commands"))?;
-    print(&resp, format)?;
+    print(&resp, format, no_color)?;
     Ok(())
 }
 
@@ -45,7 +47,7 @@ async fn resolve_robot_id(
     Ok(health.robot_id)
 }
 
-fn print(resp: &CommandListResponse, format: OutputFormat) -> Result<()> {
+fn print(resp: &CommandListResponse, format: OutputFormat, no_color: bool) -> Result<()> {
     match format {
         OutputFormat::Json => {
             println!("{}", serde_json::to_string_pretty(resp)?);
@@ -60,22 +62,21 @@ fn print(resp: &CommandListResponse, format: OutputFormat) -> Result<()> {
             if resp.commands.is_empty() {
                 println!("(no commands in history)");
             } else {
-                println!(
-                    "{:<10}  {:<14}  {:<12}  {:<20}  ERROR",
-                    "ID", "TYPE", "STATUS", "CREATED"
-                );
-                println!("{}", "-".repeat(80));
+                let colors = use_colors(no_color);
+                let mut t = header_table(&["ID", "TYPE", "STATUS", "CREATED", "ERROR"]);
                 for cmd in &resp.commands {
                     let id_prefix: String = cmd.id.chars().take(8).collect();
                     let created_short: String = cmd.created_at.chars().take(19).collect();
                     let err = cmd.error_message.as_deref().unwrap_or("");
-                    println!(
-                        "{id_prefix:<10}  {:<14}  {:<12}  {:<20}  {err}",
+                    t.add_row(vec![
+                        id_prefix,
                         format!("{:?}", cmd.command_type),
-                        format!("{:?}", cmd.status),
+                        status_color(&format!("{:?}", cmd.status), colors),
                         created_short,
-                    );
+                        err.to_string(),
+                    ]);
                 }
+                println!("{t}");
             }
             if resp.pagination.total_pages > 1 {
                 println!();

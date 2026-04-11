@@ -4,7 +4,7 @@ aliases:
 - TASK-028
 title: 'roboctl: pretty-print tables, spinners, colors'
 slug: roboctl-output-formatting
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-019]]'
+- "[[TASK-019]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: output formatting
 
@@ -55,3 +57,4 @@ Centralized output module — table renderers, color helpers, status badges. Eve
 
 - `cargo test -p roboctl` — render each helper with a fixture, snapshot-test the output (use `insta` crate, or just `assert!(out.contains("expected substring"))`).
 - Manual: visually compare output to TS roboctl on the same daemon.
+%% mc-links: [[TASK-019]] %%

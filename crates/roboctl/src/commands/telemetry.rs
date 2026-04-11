@@ -15,6 +15,7 @@ use robot_agent_api::client::RobotAgentClient;
 use robot_agent_api::types::RobotTelemetry;
 
 use crate::cli::OutputFormat;
+use crate::output::{battery_text, kv_table, muted, use_colors};
 
 /// ANSI clear-screen + cursor-home. Matches the sequence the TS CLI
 /// uses in its WebSocket watch path (`\x1B[2J\x1B[0f`), but keeping it
@@ -27,12 +28,13 @@ pub async fn run(
     format: OutputFormat,
     watch: bool,
     interval_secs: u64,
+    no_color: bool,
 ) -> Result<()> {
     let id = resolve_robot_id(client, robot_id).await?;
 
     if !watch {
         let snap = fetch_once(client, &id).await?;
-        print(&snap, format, false)?;
+        print(&snap, format, false, no_color)?;
         return Ok(());
     }
 
@@ -44,7 +46,7 @@ pub async fn run(
             _ = tick.tick() => {
                 match fetch_once(client, &id).await {
                     Ok(snap) => {
-                        print(&snap, format, true)?;
+                        print(&snap, format, true, no_color)?;
                     }
                     Err(e) => {
                         // In watch mode we log + retry rather than bailing,
@@ -83,7 +85,12 @@ async fn resolve_robot_id(
     Ok(health.robot_id)
 }
 
-fn print(snap: &RobotTelemetry, format: OutputFormat, clear: bool) -> Result<()> {
+fn print(
+    snap: &RobotTelemetry,
+    format: OutputFormat,
+    clear: bool,
+    no_color: bool,
+) -> Result<()> {
     if clear {
         print!("{ANSI_CLEAR}");
     }
@@ -99,35 +106,54 @@ fn print(snap: &RobotTelemetry, format: OutputFormat, clear: bool) -> Result<()>
             );
         }
         OutputFormat::Table => {
-            println!("Robot ID:      {}", snap.robot_id);
-            if let Some(t) = &snap.robot_type {
-                println!("Robot Type:    {t:?}");
+            let colors = use_colors(no_color);
+            let mut t = kv_table();
+            t.add_row(vec![muted("Robot ID", colors), snap.robot_id.clone()]);
+            if let Some(rt) = &snap.robot_type {
+                t.add_row(vec![muted("Robot Type", colors), format!("{rt:?}")]);
             }
-            match snap.battery_level {
-                Some(b) => println!("Battery:       {b:.0}%"),
-                None => println!("Battery:       — (AC powered)"),
-            }
+            t.add_row(vec![
+                muted("Battery", colors),
+                battery_text(snap.battery_level, colors),
+            ]);
             if let Some(ps) = &snap.power_source {
-                println!("Power Source:  {ps:?}");
+                t.add_row(vec![muted("Power Source", colors), format!("{ps:?}")]);
             }
-            println!("CPU Usage:     {:.1}%", snap.cpu_usage);
-            println!("Memory Usage:  {:.1}%", snap.memory_usage);
-            println!("Temperature:   {:.1}°C", snap.temperature);
+            t.add_row(vec![
+                muted("CPU Usage", colors),
+                format!("{:.1}%", snap.cpu_usage),
+            ]);
+            t.add_row(vec![
+                muted("Memory Usage", colors),
+                format!("{:.1}%", snap.memory_usage),
+            ]);
+            t.add_row(vec![
+                muted("Temperature", colors),
+                format!("{:.1}°C", snap.temperature),
+            ]);
+            let joints_summary = match &snap.joint_states {
+                Some(joints) => format!("{} joint(s)", joints.len()),
+                None => "— (no sidecar)".to_string(),
+            };
+            t.add_row(vec![muted("Joints", colors), joints_summary]);
+            if let Some(errors) = &snap.errors {
+                if !errors.is_empty() {
+                    t.add_row(vec![
+                        muted("Errors", colors),
+                        format!("{} entries", errors.len()),
+                    ]);
+                }
+            }
+            t.add_row(vec![muted("Timestamp", colors), snap.timestamp.clone()]);
+            println!("{t}");
+            // Joint detail rows are too wide for the kv table — print
+            // them as a flat indented block under the summary.
             if let Some(joints) = &snap.joint_states {
-                println!("Joints ({}):", joints.len());
                 for j in joints {
                     let v = j.velocity.unwrap_or(0.0);
                     println!("  {:<14} pos={:.3} vel={:.3}", j.name, j.position, v);
                 }
-            } else {
-                println!("Joints:        — (no sidecar)");
             }
-            if let Some(errors) = &snap.errors {
-                if !errors.is_empty() {
-                    println!("Errors:        {} entries", errors.len());
-                }
-            }
-            println!("Timestamp:     {}", snap.timestamp);
         }
     }
     Ok(())
