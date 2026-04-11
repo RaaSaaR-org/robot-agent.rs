@@ -5,9 +5,9 @@
 //! next.
 
 mod api;
+mod clients;
 mod config;
 mod embodiment;
-mod hardware;
 mod safety;
 mod state;
 mod telemetry;
@@ -20,8 +20,8 @@ use tracing::info;
 use std::time::Duration;
 
 use crate::api::{build_router, AppState};
+use crate::clients::sidecar::{spawn_polling_loop, SidecarClient};
 use crate::config::Config;
-use crate::hardware::{spawn_polling_loop, HardwareClient};
 use crate::state::SharedState;
 use crate::telemetry::{parse_robot_type, Telemetry};
 
@@ -49,7 +49,7 @@ async fn main() -> Result<()> {
         "loaded embodiment"
     );
 
-    let hardware = HardwareClient::new(&config.hardware_sidecar_url)?;
+    let sidecar = SidecarClient::new(&config.hardware_sidecar_url)?;
     let telemetry = Telemetry::new(
         config.robot_id.clone(),
         parse_robot_type(&config.robot_type),
@@ -57,7 +57,7 @@ async fn main() -> Result<()> {
 
     let state = SharedState::from_config(&config);
     let port = config.port;
-    let app_state = AppState::new(config, state, embodiment, hardware, telemetry);
+    let app_state = AppState::new(config, state, embodiment, sidecar, telemetry);
 
     // Spawn the task queue worker before binding the listener so any tasks
     // pushed during startup are picked up immediately.
@@ -68,10 +68,10 @@ async fn main() -> Result<()> {
         });
     }
 
-    // Spawn the hardware state polling loop. Replaces the TS SimulationEngine
+    // Spawn the sidecar state polling loop. Replaces the TS SimulationEngine
     // tick — on the Pi the truth is the real arm via the sidecar.
     spawn_polling_loop(
-        app_state.hardware.clone(),
+        app_state.sidecar.clone(),
         app_state.state.clone(),
         app_state.joint_readings.clone(),
         Duration::from_millis(500),

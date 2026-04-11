@@ -4,7 +4,7 @@ aliases:
 - TASK-046
 title: 'refactor: rename hardware → clients/sidecar, types Sidecar*'
 slug: refactor-rename-hardware-clients-sidecar-types-sidecar
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -17,6 +17,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 
 # refactor: rename hardware → clients/sidecar, types Sidecar*

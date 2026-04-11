@@ -59,7 +59,7 @@ pub async fn get_vla(
     if id != app.config.robot_id {
         return Err(not_found(&id, &app.config.robot_id));
     }
-    match app.hardware.vla_status().await {
+    match app.sidecar.vla_status().await {
         Ok(status) => {
             let active = status.get("active").and_then(|v| v.as_bool()).unwrap_or(false);
             Ok(Json(json!({
@@ -104,11 +104,11 @@ pub async fn post_start(
         ));
     };
 
-    let sidecar_body = crate::hardware::VlaStartBody {
+    let sidecar_body = crate::clients::sidecar::VlaStartBody {
         instruction: instruction.clone(),
         ..Default::default()
     };
-    match app.hardware.vla_start(&sidecar_body).await {
+    match app.sidecar.vla_start(&sidecar_body).await {
         Ok(_) => Ok(Json(json!({
             "robotId": app.config.robot_id,
             "message": "VLA control started",
@@ -134,7 +134,7 @@ pub async fn post_stop(
     if id != app.config.robot_id {
         return Err(not_found(&id, &app.config.robot_id));
     }
-    match app.hardware.vla_stop().await {
+    match app.sidecar.vla_stop().await {
         Ok(_) => Ok(Json(json!({
             "robotId": app.config.robot_id,
             "message": "VLA control stopped",
@@ -240,7 +240,7 @@ mod tests {
     use super::super::{build_router, AppState};
     use crate::config::Config;
     use crate::embodiment::load_so101;
-    use crate::hardware::HardwareClient;
+    use crate::clients::sidecar::SidecarClient;
     use crate::state::SharedState;
     use crate::telemetry::{parse_robot_type, Telemetry};
     use axum_test::TestServer;
@@ -273,10 +273,10 @@ mod tests {
         let cfg = test_config(sidecar);
         let state = SharedState::from_config(&cfg);
         let embodiment = load_so101().unwrap();
-        let hardware = HardwareClient::new(&cfg.hardware_sidecar_url).unwrap();
+        let sidecar = SidecarClient::new(&cfg.hardware_sidecar_url).unwrap();
         let telemetry =
             Telemetry::new(cfg.robot_id.clone(), parse_robot_type(&cfg.robot_type));
-        AppState::new(cfg, state, embodiment, hardware, telemetry)
+        AppState::new(cfg, state, embodiment, sidecar, telemetry)
     }
 
     fn server(app: AppState) -> TestServer {

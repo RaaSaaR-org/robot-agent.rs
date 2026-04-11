@@ -5,7 +5,7 @@
 //! source **none of the high-level command types call the hardware sidecar.**
 //! They all just mutate the in-memory `RobotState` (currentTaskName, status,
 //! warnings). Real arm motion goes through the VLA loop (TASK-014). The task
-//! body's "forwards to HardwareClient::send_action" was wrong; we port what
+//! body's "forwards to SidecarClient::send_action" was wrong; we port what
 //! the TS daemon actually does.
 
 use std::collections::HashMap;
@@ -237,7 +237,7 @@ mod tests {
     use super::super::{build_router, AppState};
     use crate::config::Config;
     use crate::embodiment::load_so101;
-    use crate::hardware::HardwareClient;
+    use crate::clients::sidecar::SidecarClient;
     use crate::state::SharedState;
     use crate::telemetry::{parse_robot_type, Telemetry};
     use axum_test::TestServer;
@@ -271,10 +271,10 @@ mod tests {
         let cfg = test_config();
         let state = SharedState::from_config(&cfg);
         let embodiment = load_so101().unwrap();
-        let hardware = HardwareClient::new(&cfg.hardware_sidecar_url).unwrap();
+        let sidecar = SidecarClient::new(&cfg.hardware_sidecar_url).unwrap();
         let telemetry =
             Telemetry::new(cfg.robot_id.clone(), parse_robot_type(&cfg.robot_type));
-        AppState::new(cfg, state, embodiment, hardware, telemetry)
+        AppState::new(cfg, state, embodiment, sidecar, telemetry)
     }
 
     fn test_server(app: AppState) -> TestServer {

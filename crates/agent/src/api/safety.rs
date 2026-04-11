@@ -146,10 +146,10 @@ pub async fn post_estop(
     // Fire-and-forget sidecar nudge — empty action body is a no-op as far
     // as motion goes, but it tells the Python side we're alive. We tolerate
     // any error or hang; the local flag is the truth.
-    let hardware = app.hardware.clone();
+    let sidecar = app.sidecar.clone();
     tokio::spawn(async move {
         let empty: std::collections::HashMap<String, f64> = Default::default();
-        if let Err(e) = hardware.send_action(&empty).await {
+        if let Err(e) = sidecar.send_action(&empty).await {
             warn!(error = %e, "sidecar e-stop nudge failed (state still latched locally)");
         }
     });
@@ -229,7 +229,7 @@ mod tests {
     use super::super::{build_router, AppState};
     use crate::config::Config;
     use crate::embodiment::load_so101;
-    use crate::hardware::HardwareClient;
+    use crate::clients::sidecar::SidecarClient;
     use crate::state::SharedState;
     use crate::telemetry::{parse_robot_type, Telemetry};
     use axum_test::TestServer;
@@ -261,10 +261,10 @@ mod tests {
         let cfg = test_config(sidecar_url);
         let state = SharedState::from_config(&cfg);
         let embodiment = load_so101().unwrap();
-        let hardware = HardwareClient::new(&cfg.hardware_sidecar_url).unwrap();
+        let sidecar = SidecarClient::new(&cfg.hardware_sidecar_url).unwrap();
         let telemetry =
             Telemetry::new(cfg.robot_id.clone(), parse_robot_type(&cfg.robot_type));
-        AppState::new(cfg, state, embodiment, hardware, telemetry)
+        AppState::new(cfg, state, embodiment, sidecar, telemetry)
     }
 
     fn test_app() -> AppState {
@@ -395,7 +395,7 @@ mod tests {
 
     #[tokio::test]
     async fn estop_handler_returns_fast_even_when_sidecar_hangs() {
-        // Point the hardware client at a port nothing listens on so the
+        // Point the sidecar client at a port nothing listens on so the
         // fire-and-forget /action call hangs/errors. Handler must still
         // return well under the 5s sidecar timeout.
         let app = test_app_with_sidecar("http://127.0.0.1:1".into());

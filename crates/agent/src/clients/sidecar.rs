@@ -1,18 +1,19 @@
 //! HTTP client for `so101_sidecar.py` running on `:8765`.
 //!
-//! The sidecar is the only thing that actually talks to the SO-101 hardware
+//! The sidecar is the only thing that actually talks to the SO-101 arm
 //! over `/dev/ttyACM0`. Almost every REST handler in TASK-008..014 ends up
 //! delegating to one of these methods, so this is the load-bearing part of
-//! the daemon.
+//! the daemon's outbound surface.
 //!
 //! Wire types are intentionally **private** to this module — they describe
 //! the sidecar's bespoke JSON format and should not leak into the daemon's
-//! public REST surface (`robot_agent_api::types`). Handler tasks translate
+//! public REST surface (`robot_agent_api::types`). Handlers translate
 //! between the two.
 //!
 //! Source of truth for the wire format is
-//! `robot-management-system/robot-agent/hardware/so101_sidecar.py`, not the
-//! TS `HardwareClient.ts` — the Python file is what actually runs on the Pi.
+//! `robot-management-system/robot-agent/hardware/so101_sidecar.py`, not
+//! the TS `HardwareClient.ts` — the Python file is what actually runs on
+//! the Pi.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,12 +29,12 @@ use url::Url;
 
 /// Async client for the local Python sidecar.
 #[derive(Debug, Clone)]
-pub struct HardwareClient {
+pub struct SidecarClient {
     base_url: Url,
     http: Client,
 }
 
-impl HardwareClient {
+impl SidecarClient {
     /// Build a client targeting the sidecar at `base_url`. 2-second connect
     /// timeout (the sidecar is on localhost, so anything longer is broken),
     /// 5-second total request timeout to absorb the occasional camera-bound
@@ -91,12 +92,15 @@ impl HardwareClient {
     /// `GET /state` — current joint observation. This is the only sidecar
     /// endpoint the daemon polls on a schedule; health is derived from
     /// whether `/state` succeeds.
-    pub async fn state(&self) -> Result<HardwareState> {
+    pub async fn state(&self) -> Result<SidecarState> {
         self.get("/state").await
     }
 
     /// `POST /action` — flat `{joint_name: degrees}` body. Returns `{ok: bool}`.
-    pub async fn send_action(&self, joints: &HashMap<String, f64>) -> Result<ActionResult> {
+    pub async fn send_action(
+        &self,
+        joints: &HashMap<String, f64>,
+    ) -> Result<SidecarActionResult> {
         self.post("/action", joints).await
     }
 
@@ -128,8 +132,8 @@ impl HardwareClient {
 
 #[derive(Debug, Clone, Deserialize)]
 #[allow(dead_code)]
-pub struct HardwareState {
-    pub joints: Vec<HardwareJoint>,
+pub struct SidecarState {
+    pub joints: Vec<SidecarJoint>,
     /// Unix timestamp (seconds, float).
     pub timestamp: f64,
     /// `true` when the sidecar is returning fallback values (no real arm).
@@ -142,7 +146,7 @@ pub struct HardwareState {
 
 #[derive(Debug, Clone, Deserialize)]
 #[allow(dead_code)]
-pub struct HardwareJoint {
+pub struct SidecarJoint {
     pub name: String,
     pub position: f64,
     #[serde(default)]
@@ -153,7 +157,7 @@ pub struct HardwareJoint {
     pub simulated: bool,
 }
 
-impl HardwareJoint {
+impl SidecarJoint {
     /// Translate the sidecar's joint reading into the public DTO. Position
     /// is preserved verbatim — the sidecar emits degrees and the API
     /// `JointState` is documented as radians, but the TS daemon also
@@ -199,8 +203,11 @@ impl JointReadings {
 ///
 /// The loop never exits. Sidecar errors are logged at WARN; sustained
 /// outages are detected by the safety watchdog (TASK-018), not here.
+///
+/// NOTE: this function will move to `crate::loops::state_poller` in
+/// TASK-047 — it's only here to keep TASK-046 a pure rename.
 pub fn spawn_polling_loop(
-    hw: HardwareClient,
+    hw: SidecarClient,
     state: crate::state::SharedState,
     joint_readings: JointReadings,
     interval: Duration,
@@ -209,7 +216,7 @@ pub fn spawn_polling_loop(
         let mut tick = tokio::time::interval(interval);
         // Skip-if-late so we don't try to catch up after a slow tick.
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        debug!(?interval, "hardware polling loop started");
+        debug!(?interval, "sidecar polling loop started");
 
         // Rate-limit failure logs: WARN on the first failure and on every
         // recovery (failure → success transition); after that, suppress
@@ -217,8 +224,7 @@ pub fn spawn_polling_loop(
         // last log. Without this, a missing sidecar produces 2 lines/sec
         // forever and drowns the rest of the daemon's output.
         let mut consecutive_failures: u64 = 0;
-        let mut last_failure_log = std::time::Instant::now()
-            - Duration::from_secs(120);
+        let mut last_failure_log = std::time::Instant::now() - Duration::from_secs(120);
 
         loop {
             tick.tick().await;
@@ -234,7 +240,7 @@ pub fn spawn_polling_loop(
                     let joints: Vec<ApiJointState> = hw_state
                         .joints
                         .into_iter()
-                        .map(HardwareJoint::into_api)
+                        .map(SidecarJoint::into_api)
                         .collect();
                     joint_readings.replace(joints).await;
                     let mut s = state.write().await;
@@ -261,7 +267,7 @@ pub fn spawn_polling_loop(
 
 #[derive(Debug, Clone, Deserialize)]
 #[allow(dead_code)]
-pub struct ActionResult {
+pub struct SidecarActionResult {
     pub ok: bool,
 }
 
@@ -272,7 +278,8 @@ pub struct OkResponse {
 }
 
 /// Body of `POST /vla/start`. Field names match the sidecar's expectations
-/// (camelCase) — see `so101_sidecar.py:348`.
+/// (camelCase) — see `so101_sidecar.py:348`. Will be removed when TASK-052
+/// rewires /vla/start onto the in-process skill runner.
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 #[allow(dead_code)]
@@ -297,9 +304,9 @@ mod tests {
     use wiremock::matchers::{body_json, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
-    async fn client() -> (HardwareClient, MockServer) {
+    async fn client() -> (SidecarClient, MockServer) {
         let server = MockServer::start().await;
-        let client = HardwareClient::new(&server.uri()).unwrap();
+        let client = SidecarClient::new(&server.uri()).unwrap();
         (client, server)
     }
 
@@ -437,7 +444,7 @@ mod tests {
             .mount(&server)
             .await;
 
-        let hw = HardwareClient::new(&server.uri()).unwrap();
+        let hw = SidecarClient::new(&server.uri()).unwrap();
         let cfg = Config {
             port: 41243,
             robot_id: "r1".into(),
@@ -461,7 +468,6 @@ mod tests {
         let _handle =
             spawn_polling_loop(hw, state.clone(), readings.clone(), Duration::from_millis(20));
 
-        // Wait up to 200ms for the first poll to land.
         let mut joints = None;
         for _ in 0..10 {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -476,7 +482,6 @@ mod tests {
         assert!((joints[0].position - 0.5).abs() < 1e-9);
         assert_eq!(joints[0].velocity, Some(0.1));
 
-        // last_seen should have been refreshed away from the startup value.
         let snap = state.snapshot().await;
         assert!(!snap.last_seen.is_empty());
     }
@@ -493,7 +498,7 @@ mod tests {
             .mount(&server)
             .await;
 
-        let hw = HardwareClient::new(&server.uri()).unwrap();
+        let hw = SidecarClient::new(&server.uri()).unwrap();
         let cfg = Config {
             port: 41243,
             robot_id: "r1".into(),
@@ -517,9 +522,6 @@ mod tests {
         let handle =
             spawn_polling_loop(hw, state, readings.clone(), Duration::from_millis(20));
 
-        // Loop should keep ticking even though every poll fails. Wait long
-        // enough that several attempts would have happened and verify the
-        // task is still running and joint_readings is still None.
         tokio::time::sleep(Duration::from_millis(150)).await;
         assert!(readings.snapshot().await.is_none());
         assert!(!handle.is_finished(), "polling loop must not exit on 500");

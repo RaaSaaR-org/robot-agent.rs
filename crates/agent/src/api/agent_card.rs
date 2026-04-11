@@ -163,7 +163,7 @@ mod tests {
     use super::super::{build_router, AppState};
     use crate::config::Config;
     use crate::embodiment::load_so101;
-    use crate::hardware::HardwareClient;
+    use crate::clients::sidecar::SidecarClient;
     use crate::state::SharedState;
     use crate::telemetry::{parse_robot_type, Telemetry};
     use axum_test::TestServer;
@@ -194,10 +194,10 @@ mod tests {
         let cfg = test_config();
         let state = SharedState::from_config(&cfg);
         let embodiment = load_so101().unwrap();
-        let hardware = HardwareClient::new(&cfg.hardware_sidecar_url).unwrap();
+        let sidecar = SidecarClient::new(&cfg.hardware_sidecar_url).unwrap();
         let telemetry =
             Telemetry::new(cfg.robot_id.clone(), parse_robot_type(&cfg.robot_type));
-        let app = AppState::new(cfg, state, embodiment, hardware, telemetry);
+        let app = AppState::new(cfg, state, embodiment, sidecar, telemetry);
         TestServer::new(build_router(app)).unwrap()
     }
 
