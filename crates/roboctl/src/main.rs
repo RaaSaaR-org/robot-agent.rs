@@ -72,12 +72,11 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
             )
             .await?;
         }
-        Some(Command::History { page, page_size }) => stub(
-            &format!("history page={page} pageSize={page_size}"),
-            "TASK-024",
-            &resolved_url,
-            format,
-        ),
+        Some(Command::History { page, limit }) => {
+            let client = build_client(&resolved_url)?;
+            commands::history::run(&client, robot_id.as_deref(), format, page, limit)
+                .await?;
+        }
         Some(Command::Move { x, y, zone, floor }) => {
             let client = build_client(&resolved_url)?;
             commands::control::run_move(

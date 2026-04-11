@@ -87,6 +87,7 @@ pub fn build_router(app_state: AppState) -> Router {
         .route("/api/v1/register", get(health::register))
         .route("/api/v1/robots/:id", get(robot::get_robot))
         .route("/api/v1/robots/:id/telemetry", get(robot::get_telemetry))
+        .route("/api/v1/robots/:id/commands", get(robot::get_commands))
         .route("/api/v1/robots/:id/command", post(command::post_command))
         .route(
             "/api/v1/robots/:id/tasks",

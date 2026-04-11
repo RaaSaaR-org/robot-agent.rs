@@ -76,11 +76,11 @@ pub enum Command {
     /// Command execution history
     History {
         /// Page number (1-indexed)
-        #[arg(long, default_value_t = 1)]
+        #[arg(short = 'p', long, default_value_t = 1)]
         page: u32,
-        /// Page size
-        #[arg(long, default_value_t = 10)]
-        page_size: u32,
+        /// Number of commands per page
+        #[arg(short = 'n', long, default_value_t = 10)]
+        limit: u32,
     },
 
     /// Move robot to coordinates
@@ -285,23 +285,13 @@ mod tests {
         let cli = Cli::try_parse_from(["roboctl", "history"]).unwrap();
         assert!(matches!(
             cli.command,
-            Some(Command::History { page: 1, page_size: 10 })
+            Some(Command::History { page: 1, limit: 10 })
         ));
-        let cli = Cli::try_parse_from([
-            "roboctl",
-            "history",
-            "--page",
-            "3",
-            "--page-size",
-            "25",
-        ])
-        .unwrap();
+        let cli =
+            Cli::try_parse_from(["roboctl", "history", "-p", "3", "-n", "25"]).unwrap();
         assert!(matches!(
             cli.command,
-            Some(Command::History {
-                page: 3,
-                page_size: 25
-            })
+            Some(Command::History { page: 3, limit: 25 })
         ));
     }
 

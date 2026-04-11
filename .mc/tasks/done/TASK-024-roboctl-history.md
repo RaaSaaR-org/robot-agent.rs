@@ -4,7 +4,7 @@ aliases:
 - TASK-024
 title: 'roboctl: history (list past commands)'
 slug: roboctl-history
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,12 +14,14 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-019]]'
-- '[[TASK-028]]'
+- "[[TASK-019]]"
+- "[[TASK-028]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: history
 
@@ -47,3 +49,4 @@ updated: 2026-04-11
 
 - `cargo test -p roboctl` — wiremock returns a fixture history, assert the table renders the right rows.
 - Manual: against a daemon that has executed commands, `roboctl history --limit 10`.
+%% mc-links: [[TASK-019]] [[TASK-028]] %%

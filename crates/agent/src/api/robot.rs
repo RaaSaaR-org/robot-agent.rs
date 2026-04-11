@@ -7,13 +7,15 @@
 //! (`robot-agent/src/api/rest-routes.ts:79-84`).
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
     Json,
 };
-use robot_agent_api::types::{Robot, RobotTelemetry};
-use serde::Serialize;
+use robot_agent_api::types::{
+    CommandListResponse, Pagination, Robot, RobotTelemetry,
+};
+use serde::{Deserialize, Serialize};
 
 use super::AppState;
 
@@ -58,6 +60,63 @@ pub async fn get_telemetry(
     let mut snap = app.host_metrics.snapshot();
     snap.joint_states = app.joint_readings.snapshot().await;
     Ok(Json(snap))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandsQuery {
+    #[serde(default = "default_page")]
+    page: u32,
+    #[serde(default = "default_page_size")]
+    page_size: u32,
+}
+
+fn default_page() -> u32 {
+    1
+}
+fn default_page_size() -> u32 {
+    50
+}
+
+/// `GET /api/v1/robots/:id/commands?page=P&pageSize=N`
+///
+/// Paginated command history. The daemon's `CommandLog` ring buffer
+/// caps at 100 entries total, so `total` reported here is bounded.
+/// Matches the TS handler at `rest-routes.ts:92-119` exactly (same
+/// pagination shape).
+pub async fn get_commands(
+    State(app): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<CommandsQuery>,
+) -> Result<Json<CommandListResponse>, axum::response::Response> {
+    if id != app.config.robot_id {
+        return Err(not_found(&id, &app.config.robot_id).into_response());
+    }
+    let all = app.commands.snapshot().await;
+    let total = all.len() as u32;
+    let page_size = q.page_size.max(1);
+    let page = q.page.max(1);
+    let total_pages = if total == 0 {
+        1
+    } else {
+        total.div_ceil(page_size)
+    };
+    let start = ((page - 1) * page_size) as usize;
+    let end = (start + page_size as usize).min(all.len());
+    let commands = if start >= all.len() {
+        Vec::new()
+    } else {
+        all[start..end].to_vec()
+    };
+    Ok(Json(CommandListResponse {
+        commands,
+        pagination: Pagination {
+            page,
+            page_size,
+            total,
+            total_pages,
+        },
+    }))
 }
 
 #[cfg(test)]
