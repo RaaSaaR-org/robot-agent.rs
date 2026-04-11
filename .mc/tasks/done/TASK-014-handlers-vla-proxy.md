@@ -4,7 +4,7 @@ aliases:
 - TASK-014
 title: 'handlers: VLA proxy (6 routes, all forward to sidecar)'
 slug: handlers-vla-proxy
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - rest
 sprint: ''
 depends_on:
-- '[[TASK-007]]'
+- "[[TASK-007]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # handlers: VLA proxy
 
@@ -57,3 +59,4 @@ Six VLA endpoints the server calls. The Rust agent does **no VLA work itself** â
 ## Test Strategy
 
 - `cargo test -p robot_agent` â€” wiremock the sidecar, axum-test the handlers. One test per endpoint asserting it forwards to the right sidecar URL with the right body.
+%% mc-links: [[TASK-007]] %%

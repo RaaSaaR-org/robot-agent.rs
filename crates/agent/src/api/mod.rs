@@ -109,5 +109,14 @@ pub fn build_router(app_state: AppState) -> Router {
             "/api/v1/robots/:id/skills/abort",
             post(skills::post_abort),
         )
+        .route("/api/v1/robots/:id/vla", get(vla::get_vla))
+        .route("/api/v1/robots/:id/vla/start", post(vla::post_start))
+        .route("/api/v1/robots/:id/vla/stop", post(vla::post_stop))
+        .route("/api/v1/robots/:id/vla/model", get(vla::get_model))
+        .route(
+            "/api/v1/robots/:id/vla/model/switch",
+            post(vla::post_model_switch),
+        )
+        .route("/api/v1/robots/:id/vla/metrics", get(vla::get_metrics))
         .with_state(app_state)
 }
