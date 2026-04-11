@@ -4,7 +4,7 @@ aliases:
 - TASK-027
 title: 'roboctl: interactive REPL mode'
 slug: roboctl-repl
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,16 +14,18 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-021]]'
-- '[[TASK-022]]'
-- '[[TASK-023]]'
-- '[[TASK-024]]'
-- '[[TASK-025]]'
-- '[[TASK-026]]'
+- "[[TASK-021]]"
+- "[[TASK-022]]"
+- "[[TASK-023]]"
+- "[[TASK-024]]"
+- "[[TASK-025]]"
+- "[[TASK-026]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: REPL mode
 
@@ -54,3 +56,4 @@ updated: 2026-04-11
 
 - Hard to unit-test interactively. Add a `repl::dispatch_line(client, "status")` function that's pure async + line-string in / Result out. Test that.
 - Manual: `roboctl`, type `status`, type `help`, type `exit`.
+%% mc-links: [[TASK-021]] [[TASK-022]] [[TASK-023]] [[TASK-024]] [[TASK-025]] [[TASK-026]] %%

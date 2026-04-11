@@ -17,6 +17,7 @@ pub mod control;
 pub mod health;
 pub mod history;
 pub mod lerobot;
+pub mod repl;
 pub mod robot;
 pub mod status;
 pub mod telemetry;

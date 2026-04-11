@@ -50,9 +50,10 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
 
     match args.command {
         None => {
-            // TS roboctl drops into a REPL when invoked without a
-            // subcommand. Rust REPL is TASK-027.
-            println!("roboctl REPL: not yet implemented (see TASK-027). Try --help.");
+            // No subcommand → drop into the interactive REPL. Matches
+            // the TS `roboctl` default behavior.
+            commands::repl::run(resolved_url, robot_id, format).await?;
+            return Ok(());
         }
         Some(Command::Health) => {
             let client = build_client(&resolved_url)?;

@@ -101,6 +101,7 @@ pub enum Command {
     Stop,
 
     /// Emergency stop (immediate halt + latches until reset)
+    #[command(alias = "estop")]
     EmergencyStop {
         /// Reason string recorded in the e-stop event
         #[arg(long)]
