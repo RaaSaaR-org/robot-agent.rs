@@ -4,7 +4,7 @@ aliases:
 - TASK-043
 title: 'research: benchmark dora-rs/rustypot vs lerobot Python sidecar (speed + memory)'
 slug: research-dora-rustypot-vs-lerobot
-status: backlog
+status: done
 priority: 4
 owner: ''
 projects: []
@@ -19,6 +19,7 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
 
 # research: dora-rs / rustypot vs lerobot Python sidecar
 
