@@ -23,6 +23,7 @@ use crate::cli::OutputFormat;
 use crate::output::{error as error_text, kv_table, muted, status_color, use_colors};
 
 /// `roboctl move <x> <y> [--zone Z] [--floor F]`.
+#[allow(clippy::too_many_arguments)]
 pub async fn run_move(
     client: &RobotAgentClient,
     robot_id: Option<&str>,

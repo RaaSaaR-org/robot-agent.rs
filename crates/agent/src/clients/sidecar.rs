@@ -132,11 +132,6 @@ impl SidecarClient {
         self.post("/action", joints).await
     }
 
-    /// Internal accessor used by the polling loop test fixture.
-    #[cfg(test)]
-    pub(crate) fn base_url(&self) -> &Url {
-        &self.base_url
-    }
 }
 
 // ---- private wire types ----------------------------------------------------

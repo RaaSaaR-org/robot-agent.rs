@@ -4,17 +4,20 @@ Rust rewrite of the NeoDEM robot-agent (currently Node.js/TypeScript at
 `../robot-management-system/robot-agent/`). Targets Raspberry Pi running an
 SO-101 robot arm via the Python `so101_sidecar.py` HTTP bridge.
 
-> **Status**: scaffold only. Not yet feature-parity. The implementation roadmap
-> lives as MissionControl tasks under `.mc/tasks/todo/`. Run `mc task next` to
-> pick the next task.
+> **Status**: feature-complete against the TS daemon's live surface
+> area. 15 REST endpoints, 243 tests green, both binaries cross-compile
+> to ARM and ship as ~5 MB stripped ELFs. The only remaining `todo/`
+> items are the Pi A/B soak run (TASK-033) and an optional rustypot
+> research spike (TASK-043). Run `mc task next` for the current state.
 
 ## Why a rewrite
 
 See `../robot-management-system/.mc/tasks/todo/TASK-152-rust-rewrite-roadmap.md`
 for the strategic context. TL;DR: lower memory + more predictable latency on
 the Pi, single-binary deployment instead of `node_modules/`, and a tiny
-production surface (the TS code is mostly dead — see `.mc/tasks/todo/TASK-034`
-through `TASK-042` for what we are explicitly **not** porting and why).
+production surface (the TS code is mostly dead — see
+`.mc/tasks/deferred/TASK-034` through `TASK-042` and `TASK-044` for what we
+are explicitly **not** porting and why).
 
 ## Workspace layout
 
@@ -35,9 +38,12 @@ daemon and the CLI both depend on it; this is how we prevent JSON-shape drift.
 ```bash
 # Build / check
 cargo check                       # whole workspace
+cargo test --workspace            # 243 tests across 6 binaries/libs
+cargo clippy --workspace --all-targets   # lint (zero warnings)
 cargo run -p robot_agent          # start daemon on :41243
 cargo run -p roboctl -- --help    # CLI help
-cargo run -p roboctl -- status    # CLI stub command
+cargo run -p roboctl -- status    # one-shot CLI
+cargo run -p roboctl              # interactive REPL
 
 # Smoke test the daemon
 curl http://localhost:41243/health     # → ok
@@ -45,9 +51,22 @@ curl http://localhost:41243/health     # → ok
 # Roadmap (tasks live in .mc/)
 mc task board                     # kanban view
 mc task next                      # next actionable task
-mc show TASK-001                  # task details
-mc task move TASK-001 done        # mark complete
+mc show TASK-033                  # task details
 ```
+
+## Deploy to Pi
+
+After the build below, the systemd units + install script in `deploy/`
+land both binaries on a Pi 5 with one command:
+
+```bash
+scp deploy/install-pi.sh deploy/*.service deploy/.env.example pi@robot:~/deploy/
+scp target/aarch64-unknown-linux-gnu/release/robot-agent pi@robot:~/
+ssh pi@robot 'sudo bash ~/deploy/install-pi.sh ~/robot-agent'
+```
+
+The shadow A/B runbook for cutting over from the TS daemon lives in
+`deploy/shadow-pi.md`.
 
 ## Build for Pi (aarch64 cross-compile)
 

@@ -18,10 +18,7 @@ pub fn use_colors(no_color_flag: bool) -> bool {
     if no_color_flag {
         return false;
     }
-    match std::env::var_os("NO_COLOR") {
-        Some(v) if !v.is_empty() => false,
-        _ => true,
-    }
+    !matches!(std::env::var_os("NO_COLOR"), Some(v) if !v.is_empty())
 }
 
 /// Map a status string (robot status, command status, health) to a

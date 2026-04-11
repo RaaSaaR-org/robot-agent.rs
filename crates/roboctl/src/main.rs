@@ -175,14 +175,14 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
             }
         },
         Some(Command::Calibrate { name, leader }) => {
-            return Ok(commands::lerobot::run_calibrate(name, leader).await?);
+            return commands::lerobot::run_calibrate(name, leader).await;
         }
         Some(Command::Teleoperate {
             name,
             fps,
             display,
         }) => {
-            return Ok(commands::lerobot::run_teleoperate(name, fps, display).await?);
+            return commands::lerobot::run_teleoperate(name, fps, display).await;
         }
         Some(Command::Record {
             name,
@@ -191,16 +191,13 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
             episodes,
             fps,
         }) => {
-            return Ok(commands::lerobot::run_record(
-                name, repo_id, task, episodes, fps,
-            )
-            .await?);
+            return commands::lerobot::run_record(name, repo_id, task, episodes, fps).await;
         }
         Some(Command::FindPort) => {
-            return Ok(commands::lerobot::run_find_port().await?);
+            return commands::lerobot::run_find_port().await;
         }
         Some(Command::FindCameras { filter }) => {
-            return Ok(commands::lerobot::run_find_cameras(filter).await?);
+            return commands::lerobot::run_find_cameras(filter).await;
         }
         Some(Command::Config(sub)) => handle_config(sub)?,
     }

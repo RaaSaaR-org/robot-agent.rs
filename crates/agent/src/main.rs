@@ -8,7 +8,7 @@
 //! - `embodiment.rs` — so101.yaml loader
 //! - `state/`    — shared runtime state (robot, commands, tasks, safety)
 //! - `loops/`    — singleton background tasks (state_poller,
-//!                 safety_watchdog, task_worker)
+//!   safety_watchdog, task_worker)
 //! - `skills/`   — per-skill closed-loop runner + abort registry
 //! - `host_metrics.rs` — host CPU/RAM/temp via sysinfo
 //! - `util/`     — time helpers
