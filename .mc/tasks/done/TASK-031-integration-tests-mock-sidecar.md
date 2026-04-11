@@ -4,7 +4,7 @@ aliases:
 - TASK-031
 title: 'tests: integration suite with mock so101_sidecar'
 slug: integration-tests-mock-sidecar
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -15,11 +15,12 @@ tags:
 - testing
 sprint: ''
 depends_on:
-- '[[TASK-014]]'
+- "[[TASK-014]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
 
 # tests: integration suite
 
@@ -53,3 +54,4 @@ One test per endpoint (~22 tests). Plus:
 ## Test Strategy
 
 This task **is** the test strategy. Verification: `cargo test -p robot_agent` is green and covers every route added in TASK-008..015.
+%% mc-links: [[TASK-014]] %%
