@@ -4,7 +4,7 @@ aliases:
 - TASK-019
 title: 'roboctl: clap subcommand skeleton + global flags'
 slug: roboctl-clap-skeleton
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-002]]'
+- "[[TASK-002]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: clap skeleton
 
@@ -77,3 +79,4 @@ Resolve robot URL: CLI flag → env `ROBOT_AGENT_URL` → config file (TASK-020)
 - `cargo test -p roboctl` — `Cli::try_parse_from(["roboctl", "status"])` succeeds; bad subcommand fails with non-zero exit.
 - Manual: `cargo run -p roboctl -- --help` shows all subcommands.
 - Compare side-by-side with the TS `roboctl --help` output — feature parity is the goal.
+%% mc-links: [[TASK-002]] %%
