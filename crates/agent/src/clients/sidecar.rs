@@ -93,6 +93,11 @@ impl SidecarClient {
     /// makes the arm limp — safe for the 500ms polling cadence but NOT
     /// safe inside the 5 Hz closed-loop runner. The runner calls
     /// [`state_fast`] instead.
+    ///
+    /// Kept for a future one-shot "UI read" handler; no live caller
+    /// right now. The state poller switched to `state_fast()` in
+    /// TASK-050.
+    #[allow(dead_code)]
     pub async fn state(&self) -> Result<SidecarState> {
         self.get("/state").await
     }

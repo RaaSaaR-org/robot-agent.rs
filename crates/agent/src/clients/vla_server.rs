@@ -1,3 +1,8 @@
+// Consumed by the skill runner (`crate::skills::runner`) and by the
+// `/vla/model/switch`/`/vla/model` handlers once they're rewired in
+// TASK-052. Until then the dead_code lint is noise.
+#![allow(dead_code)]
+
 //! HTTP client for `vla-server` FastAPI on port 8000.
 //!
 //! vla-server owns VLA inference: base model + optional LoRA adapters,

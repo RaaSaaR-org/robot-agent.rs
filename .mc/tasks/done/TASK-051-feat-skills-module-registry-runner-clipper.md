@@ -4,7 +4,7 @@ aliases:
 - TASK-051
 title: 'feat: skills module — registry + runner + clipper'
 slug: feat-skills-module-registry-runner-clipper
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -17,6 +17,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 
 # feat: skills module — registry + runner + clipper
