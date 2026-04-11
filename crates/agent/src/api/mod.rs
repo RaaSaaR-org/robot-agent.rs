@@ -31,7 +31,6 @@ use crate::telemetry::Telemetry;
 /// live behind `Arc`; `SharedState` and `HardwareClient` are already cheap
 /// to clone (each wraps an `Arc` internally).
 #[derive(Clone)]
-#[allow(dead_code)] // fields read by TASK-008..018
 pub struct AppState {
     pub config: Arc<Config>,
     pub state: SharedState,
@@ -104,10 +103,6 @@ pub fn build_router(app_state: AppState) -> Router {
         .route(
             "/api/v1/robots/:id/skills/execute",
             post(skills::post_execute),
-        )
-        .route(
-            "/api/v1/robots/:id/skills/abort",
-            post(skills::post_abort),
         )
         .route("/api/v1/robots/:id/vla", get(vla::get_vla))
         .route("/api/v1/robots/:id/vla/start", post(vla::post_start))

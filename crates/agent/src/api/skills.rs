@@ -1,4 +1,4 @@
-//! Handler: `POST /api/v1/robots/:id/skills/execute` (+ `/skills/abort`).
+//! Handler: `POST /api/v1/robots/:id/skills/execute`.
 //!
 //! The server's `SkillExecutionService` (see `server/src/services/
 //! SkillExecutionService.ts:586`) POSTs to this endpoint with
@@ -14,9 +14,10 @@
 //! can't run it until the VLA client is wired up. The stub is wire-
 //! compatible so the server's skill-dispatch machinery doesn't break.
 //!
-//! The task body also mentions `/conditions/check`. **That endpoint does
-//! not exist in the TS source** (rest-routes.ts defines no such handler
-//! and the server's SkillExecutionService never calls one). Skipped.
+//! `/conditions/check` and `/skills/abort` were mentioned in the task
+//! body and an earlier audit, but **neither exists in the current TS
+//! source** (rest-routes.ts defines no such handler, and nothing in
+//! `server/src` or `app/src` ever calls them). Skipped as dead weight.
 
 use axum::{
     extract::{Path, State},
@@ -86,42 +87,6 @@ pub async fn post_execute(
                     .to_string(),
         },
     }))
-}
-
-/// `POST /api/v1/robots/:id/skills/abort`
-///
-/// There's no closed-loop runner yet, so there's never an active execution
-/// to cancel. Mirrors the TS behavior when no executor is registered:
-/// return 404 with an `error` field. When TASK-014's runner lands, this
-/// handler will look up the skillId in an abort registry and SIGINT it.
-pub async fn post_abort(
-    State(app): State<AppState>,
-    Path(id): Path<String>,
-    Json(body): Json<AbortRequest>,
-) -> Result<StatusCode, axum::response::Response> {
-    if id != app.config.robot_id {
-        return Err(not_found(&id, &app.config.robot_id));
-    }
-    let Some(skill_id) = body.skill_id else {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "skillId is required" })),
-        )
-            .into_response());
-    };
-    Err((
-        StatusCode::NOT_FOUND,
-        Json(serde_json::json!({
-            "error": format!("No active execution for skill {skill_id}")
-        })),
-    )
-        .into_response())
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AbortRequest {
-    pub skill_id: Option<String>,
 }
 
 #[cfg(test)]
@@ -233,28 +198,4 @@ mod tests {
         assert_eq!(v["output"]["linkedModelVersionId"], "mv");
     }
 
-    #[tokio::test]
-    async fn abort_with_unknown_skill_id_returns_404() {
-        let s = test_server();
-        let r = s
-            .post("/api/v1/robots/so101-test/skills/abort")
-            .json(&json!({ "skillId": "nothing-to-abort" }))
-            .await;
-        r.assert_status_not_found();
-        let body: serde_json::Value = r.json();
-        assert!(body["error"]
-            .as_str()
-            .unwrap()
-            .contains("No active execution"));
-    }
-
-    #[tokio::test]
-    async fn abort_missing_skill_id_returns_400() {
-        let s = test_server();
-        let r = s
-            .post("/api/v1/robots/so101-test/skills/abort")
-            .json(&json!({}))
-            .await;
-        r.assert_status(axum::http::StatusCode::BAD_REQUEST);
-    }
 }

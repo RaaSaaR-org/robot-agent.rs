@@ -88,7 +88,7 @@ pub async fn get_safety(
     }
     Ok(Json(SafetyResponse {
         robot_id: app.config.robot_id.clone(),
-        inner: app.safety_state.snapshot().await,
+        inner: app.safety_state.snapshot(&app.embodiment).await,
     }))
 }
 

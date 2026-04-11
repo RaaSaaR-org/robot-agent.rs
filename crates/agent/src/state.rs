@@ -16,6 +16,7 @@ use robot_agent_api::types::{
 use tokio::sync::{Mutex, Notify, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::config::Config;
+use crate::embodiment::Embodiment;
 
 /// Cheaply-cloneable handle to the shared robot state. Clones share the
 /// underlying `Arc`, so all handlers see the same data.
@@ -24,7 +25,6 @@ pub struct SharedState {
     inner: Arc<RwLock<Robot>>,
 }
 
-#[allow(dead_code)] // helpers consumed by TASK-007/009/010/017
 impl SharedState {
     /// Wrap an initial `Robot` value in the shared lock.
     pub fn new(initial: Robot) -> Self {
@@ -164,7 +164,6 @@ pub enum CancelResult {
     NotFound,
 }
 
-#[allow(dead_code)] // helpers consumed by handlers (TASK-011) and the worker
 impl TaskQueue {
     pub fn new() -> Self {
         Self::with_capacity(5)
@@ -179,10 +178,6 @@ impl TaskQueue {
             notify: Arc::new(Notify::new()),
             max_size,
         }
-    }
-
-    pub fn max_size(&self) -> usize {
-        self.max_size
     }
 
     /// Worker uses this to wait for new tasks.
@@ -326,10 +321,10 @@ impl SafetyState {
         self.inner.read().await.estop.clone()
     }
 
-    /// Build the full `SafetyStatus` DTO matching the TS wire format. Static
-    /// limit / health values are placeholders until the safety monitor
-    /// (TASK-018) populates them; shadow testing only needs the shape.
-    pub async fn snapshot(&self) -> SafetyStatus {
+    /// Build the full `SafetyStatus` DTO matching the TS wire format. Limits
+    /// are sourced from the parsed embodiment YAML so updating the YAML
+    /// automatically flows through to the wire response.
+    pub async fn snapshot(&self, embodiment: &Embodiment) -> SafetyStatus {
         let s = self.inner.read().await;
         SafetyStatus {
             estop: s.estop.clone(),
@@ -338,8 +333,8 @@ impl SafetyState {
             last_server_heartbeat: s.last_server_heartbeat.clone(),
             current_force: None,
             current_speed: 0.0,
-            active_force_limit: 50.0, // matches so101.yaml safety.force_limit
-            active_speed_limit: 0.5,  // matches so101.yaml safety.max_speed
+            active_force_limit: embodiment.safety.force_limit,
+            active_speed_limit: embodiment.safety.max_speed,
             system_healthy: !matches!(s.estop.status, EStopStatus::Triggered),
             warnings: s.warnings.clone(),
             last_check_timestamp: iso8601_now(),

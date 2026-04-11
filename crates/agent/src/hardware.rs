@@ -28,13 +28,11 @@ use url::Url;
 
 /// Async client for the local Python sidecar.
 #[derive(Debug, Clone)]
-#[allow(dead_code)] // consumed by handler tasks (TASK-010, TASK-014, TASK-017)
 pub struct HardwareClient {
     base_url: Url,
     http: Client,
 }
 
-#[allow(dead_code)] // methods consumed by handler tasks (TASK-010, TASK-014, TASK-017)
 impl HardwareClient {
     /// Build a client targeting the sidecar at `base_url`. 2-second connect
     /// timeout (the sidecar is on localhost, so anything longer is broken),
@@ -90,12 +88,9 @@ impl HardwareClient {
         self.send::<B, T>(Method::POST, path, Some(body)).await
     }
 
-    /// `GET /health` — sidecar liveness + arm-connected flag.
-    pub async fn health(&self) -> Result<HardwareHealth> {
-        self.get("/health").await
-    }
-
-    /// `GET /state` — current joint observation.
+    /// `GET /state` — current joint observation. This is the only sidecar
+    /// endpoint the daemon polls on a schedule; health is derived from
+    /// whether `/state` succeeds.
     pub async fn state(&self) -> Result<HardwareState> {
         self.get("/state").await
     }
@@ -127,30 +122,9 @@ impl HardwareClient {
     pub(crate) fn base_url(&self) -> &Url {
         &self.base_url
     }
-
-    /// `POST /record/start` — spawn `lerobot-record` for a teleop episode.
-    pub async fn record_start(&self, req: &RecordStartBody) -> Result<serde_json::Value> {
-        self.post("/record/start", req).await
-    }
-
-    /// `POST /record/stop` — SIGINT the recorder.
-    pub async fn record_stop(&self) -> Result<serde_json::Value> {
-        self.post::<serde_json::Value, _>("/record/stop", &serde_json::Value::Null)
-            .await
-    }
 }
 
 // ---- private wire types ----------------------------------------------------
-
-#[derive(Debug, Clone, Deserialize)]
-#[allow(dead_code)]
-pub struct HardwareHealth {
-    pub status: String,
-    pub connected: bool,
-    /// Serial port the sidecar is bound to (e.g. `/dev/so101_follower`).
-    #[serde(default)]
-    pub port: Option<String>,
-}
 
 #[derive(Debug, Clone, Deserialize)]
 #[allow(dead_code)]
@@ -316,23 +290,6 @@ pub struct VlaStartBody {
     pub hz: Option<f64>,
 }
 
-/// Body of `POST /record/start`. Field names match the sidecar (snake_case
-/// here, see `so101_sidecar.py:402`).
-#[derive(Debug, Clone, Serialize, Default)]
-#[allow(dead_code)]
-pub struct RecordStartBody {
-    pub repo_id: String,
-    pub task: String,
-    pub num_episodes: u32,
-    pub episode_time_s: f64,
-    pub fps: u32,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cameras: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dataset_root: Option<String>,
-    pub reset_time_s: f64,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,23 +301,6 @@ mod tests {
         let server = MockServer::start().await;
         let client = HardwareClient::new(&server.uri()).unwrap();
         (client, server)
-    }
-
-    #[tokio::test]
-    async fn health_decodes_connected_flag() {
-        let (client, server) = client().await;
-        Mock::given(method("GET"))
-            .and(path("/health"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "status": "ok",
-                "connected": true,
-                "port": "/dev/ttyACM0"
-            })))
-            .mount(&server)
-            .await;
-        let h = client.health().await.unwrap();
-        assert!(h.connected);
-        assert_eq!(h.port.as_deref(), Some("/dev/ttyACM0"));
     }
 
     #[tokio::test]
@@ -479,47 +419,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn record_start_uses_snake_case_body() {
-        let (client, server) = client().await;
-        Mock::given(method("POST"))
-            .and(path("/record/start"))
-            .and(body_json(json!({
-                "repo_id": "robot0/sess",
-                "task": "manipulate object",
-                "num_episodes": 1,
-                "episode_time_s": 30.0,
-                "fps": 30,
-                "reset_time_s": 5.0
-            })))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true})))
-            .mount(&server)
-            .await;
-        let req = RecordStartBody {
-            repo_id: "robot0/sess".into(),
-            task: "manipulate object".into(),
-            num_episodes: 1,
-            episode_time_s: 30.0,
-            fps: 30,
-            reset_time_s: 5.0,
-            ..Default::default()
-        };
-        let v = client.record_start(&req).await.unwrap();
-        assert_eq!(v["ok"], true);
-    }
-
-    #[tokio::test]
-    async fn record_stop_returns_value() {
-        let (client, server) = client().await;
-        Mock::given(method("POST"))
-            .and(path("/record/stop"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "dataset": "/tmp/x"})))
-            .mount(&server)
-            .await;
-        let v = client.record_stop().await.unwrap();
-        assert_eq!(v["dataset"], "/tmp/x");
-    }
-
-    #[tokio::test]
     async fn polling_loop_updates_joint_readings_within_200ms() {
         use crate::config::Config;
         use crate::state::SharedState;
@@ -631,11 +530,11 @@ mod tests {
     async fn non_2xx_propagates_status() {
         let (client, server) = client().await;
         Mock::given(method("GET"))
-            .and(path("/health"))
+            .and(path("/state"))
             .respond_with(ResponseTemplate::new(503).set_body_string("not ready"))
             .mount(&server)
             .await;
-        let err = client.health().await.unwrap_err();
+        let err = client.state().await.unwrap_err();
         assert!(err.to_string().contains("503"));
     }
 }
