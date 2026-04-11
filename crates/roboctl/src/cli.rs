@@ -68,6 +68,9 @@ pub enum Command {
         /// Keep polling and re-rendering live
         #[arg(long, short = 'w')]
         watch: bool,
+        /// Polling interval in seconds (watch mode only)
+        #[arg(long, short = 'i', default_value_t = 2)]
+        interval: u64,
     },
 
     /// Command execution history
@@ -247,12 +250,33 @@ mod tests {
         let cli = Cli::try_parse_from(["roboctl", "telemetry"]).unwrap();
         assert!(matches!(
             cli.command,
-            Some(Command::Telemetry { watch: false })
+            Some(Command::Telemetry {
+                watch: false,
+                interval: 2
+            })
         ));
         let cli = Cli::try_parse_from(["roboctl", "telemetry", "--watch"]).unwrap();
         assert!(matches!(
             cli.command,
-            Some(Command::Telemetry { watch: true })
+            Some(Command::Telemetry {
+                watch: true,
+                interval: 2
+            })
+        ));
+        let cli = Cli::try_parse_from([
+            "roboctl",
+            "telemetry",
+            "--watch",
+            "--interval",
+            "5",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Telemetry {
+                watch: true,
+                interval: 5
+            })
         ));
     }
 

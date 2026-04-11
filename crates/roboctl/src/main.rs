@@ -61,14 +61,16 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
             let client = build_client(&resolved_url)?;
             commands::status::run(&client, robot_id.as_deref(), format).await?;
         }
-        Some(Command::Telemetry { watch }) => {
-            let mode = if watch { " --watch" } else { "" };
-            stub(
-                &format!("telemetry{mode}"),
-                "TASK-022",
-                &resolved_url,
+        Some(Command::Telemetry { watch, interval }) => {
+            let client = build_client(&resolved_url)?;
+            commands::telemetry::run(
+                &client,
+                robot_id.as_deref(),
                 format,
-            );
+                watch,
+                interval,
+            )
+            .await?;
         }
         Some(Command::History { page, page_size }) => stub(
             &format!("history page={page} pageSize={page_size}"),

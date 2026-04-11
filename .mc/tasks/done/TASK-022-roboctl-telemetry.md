@@ -4,7 +4,7 @@ aliases:
 - TASK-022
 title: 'roboctl: telemetry (one-shot + --watch)'
 slug: roboctl-telemetry
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,12 +14,14 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-019]]'
-- '[[TASK-028]]'
+- "[[TASK-019]]"
+- "[[TASK-028]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: telemetry
 
@@ -66,3 +68,4 @@ Use `crossterm::cursor::MoveTo` to redraw in place. Handle `ctrl-c` cleanly via 
 
 - `cargo test -p roboctl` — wiremock, one-shot mode, assert output contains CPU/RAM values.
 - Manual: `roboctl telemetry --watch` against a running daemon, observe live updates, ctrl-c exits cleanly.
+%% mc-links: [[TASK-019]] [[TASK-028]] %%
