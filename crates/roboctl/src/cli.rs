@@ -130,18 +130,39 @@ pub enum Command {
     Calibrate {
         /// Profile name
         name: String,
+        /// Calibrate the teleop leader arm instead of the follower
+        #[arg(long)]
+        leader: bool,
     },
 
     /// Teleoperate a robot via lerobot
     Teleoperate {
         /// Profile name
         name: String,
+        /// Control frequency in Hz
+        #[arg(long, default_value_t = 60)]
+        fps: u32,
+        /// Display camera feed during teleop
+        #[arg(long)]
+        display: bool,
     },
 
     /// Record a dataset via lerobot
     Record {
         /// Profile name
         name: String,
+        /// HuggingFace dataset repo (user/name)
+        #[arg(long = "repo-id", value_name = "REPO")]
+        repo_id: String,
+        /// Task description
+        #[arg(long)]
+        task: String,
+        /// Number of episodes to record
+        #[arg(long, default_value_t = 10)]
+        episodes: u32,
+        /// Control frequency in Hz
+        #[arg(long, default_value_t = 60)]
+        fps: u32,
     },
 
     /// Find the serial port for a connected robot (interactive)
@@ -473,18 +494,72 @@ mod tests {
         let cli = Cli::try_parse_from(["roboctl", "calibrate", "my-so101"]).unwrap();
         assert!(matches!(
             cli.command,
-            Some(Command::Calibrate { name }) if name == "my-so101"
+            Some(Command::Calibrate { ref name, leader: false }) if name == "my-so101"
         ));
+        let cli = Cli::try_parse_from(["roboctl", "calibrate", "my-so101", "--leader"])
+            .unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Calibrate { leader: true, .. })
+        ));
+
         let cli = Cli::try_parse_from(["roboctl", "teleoperate", "my-so101"]).unwrap();
         assert!(matches!(
             cli.command,
-            Some(Command::Teleoperate { name }) if name == "my-so101"
+            Some(Command::Teleoperate {
+                ref name,
+                fps: 60,
+                display: false
+            }) if name == "my-so101"
         ));
-        let cli = Cli::try_parse_from(["roboctl", "record", "my-so101"]).unwrap();
+        let cli = Cli::try_parse_from([
+            "roboctl",
+            "teleoperate",
+            "my-so101",
+            "--fps",
+            "30",
+            "--display",
+        ])
+        .unwrap();
         assert!(matches!(
             cli.command,
-            Some(Command::Record { name }) if name == "my-so101"
+            Some(Command::Teleoperate {
+                fps: 30,
+                display: true,
+                ..
+            })
         ));
+
+        // record requires --repo-id + --task
+        let err = Cli::try_parse_from(["roboctl", "record", "my-so101"]).unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::MissingRequiredArgument);
+        let cli = Cli::try_parse_from([
+            "roboctl",
+            "record",
+            "my-so101",
+            "--repo-id",
+            "user/dataset",
+            "--task",
+            "pick the red cube",
+        ])
+        .unwrap();
+        match cli.command {
+            Some(Command::Record {
+                name,
+                repo_id,
+                task,
+                episodes,
+                fps,
+            }) => {
+                assert_eq!(name, "my-so101");
+                assert_eq!(repo_id, "user/dataset");
+                assert_eq!(task, "pick the red cube");
+                assert_eq!(episodes, 10);
+                assert_eq!(fps, 60);
+            }
+            _ => panic!("expected Record"),
+        }
+
         let cli = Cli::try_parse_from(["roboctl", "find-port"]).unwrap();
         assert!(matches!(cli.command, Some(Command::FindPort)));
         let cli = Cli::try_parse_from(["roboctl", "find-cameras"]).unwrap();

@@ -14,7 +14,7 @@ use anyhow::Context;
 use clap::Parser;
 use robot_agent_api::client::RobotAgentClient;
 
-use crate::cli::{Cli, Command, ConfigCommand, OutputFormat, RobotCommand};
+use crate::cli::{Cli, Command, ConfigCommand, RobotCommand};
 use crate::config::{UserConfig, KNOWN_KEYS};
 
 #[tokio::main]
@@ -156,34 +156,34 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
                 commands::robot::run_remove(name).await?
             }
         },
-        Some(Command::Calibrate { name }) => stub(
-            &format!("calibrate {name}"),
-            "TASK-026",
-            &resolved_url,
-            format,
-        ),
-        Some(Command::Teleoperate { name }) => stub(
-            &format!("teleoperate {name}"),
-            "TASK-026",
-            &resolved_url,
-            format,
-        ),
-        Some(Command::Record { name }) => stub(
-            &format!("record {name}"),
-            "TASK-026",
-            &resolved_url,
-            format,
-        ),
-        Some(Command::FindPort) => stub("find-port", "TASK-026", &resolved_url, format),
-        Some(Command::FindCameras { filter }) => stub(
-            &format!(
-                "find-cameras{}",
-                filter.map(|f| format!(" {f}")).unwrap_or_default(),
-            ),
-            "TASK-026",
-            &resolved_url,
-            format,
-        ),
+        Some(Command::Calibrate { name, leader }) => {
+            return Ok(commands::lerobot::run_calibrate(name, leader).await?);
+        }
+        Some(Command::Teleoperate {
+            name,
+            fps,
+            display,
+        }) => {
+            return Ok(commands::lerobot::run_teleoperate(name, fps, display).await?);
+        }
+        Some(Command::Record {
+            name,
+            repo_id,
+            task,
+            episodes,
+            fps,
+        }) => {
+            return Ok(commands::lerobot::run_record(
+                name, repo_id, task, episodes, fps,
+            )
+            .await?);
+        }
+        Some(Command::FindPort) => {
+            return Ok(commands::lerobot::run_find_port().await?);
+        }
+        Some(Command::FindCameras { filter }) => {
+            return Ok(commands::lerobot::run_find_cameras(filter).await?);
+        }
         Some(Command::Config(sub)) => handle_config(sub)?,
     }
     Ok(())
@@ -251,12 +251,6 @@ fn resolve_url(flag: Option<&str>, user_cfg: &UserConfig) -> String {
         return user_cfg.default_url.clone();
     }
     "http://localhost:41243".to_string()
-}
-
-fn stub(subcommand: &str, task: &str, url: &str, format: OutputFormat) {
-    println!("roboctl {subcommand}: not yet implemented (see {task})");
-    println!("  target:  {url}");
-    println!("  format:  {format:?}");
 }
 
 #[cfg(test)]

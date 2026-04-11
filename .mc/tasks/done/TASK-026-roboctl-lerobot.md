@@ -4,7 +4,7 @@ aliases:
 - TASK-026
 title: 'roboctl: lerobot (sidecar passthroughs — vla, record)'
 slug: roboctl-lerobot
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-019]]'
+- "[[TASK-019]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: lerobot
 
@@ -54,3 +56,4 @@ Likely subcommands (verify):
 
 - `cargo test -p roboctl` — wiremock for each verb, assert correct daemon endpoint hit.
 - Manual: against a real Pi (sidecar + daemon running), `roboctl lerobot vla status`.
+%% mc-links: [[TASK-019]] %%

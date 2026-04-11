@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 robot_agent_api.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["process"] }
 clap.workspace = true
 anyhow.workspace = true
 tracing.workspace = true

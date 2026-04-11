@@ -103,6 +103,59 @@ pub fn remove(reg: &mut RobotRegistry, name: &str) -> bool {
     reg.robots.remove(name).is_some()
 }
 
+/// Build the `--robot.*` argument vector for a `lerobot-*` command.
+/// Mirrors the TS `robotArgs` helper in
+/// `robot-agent/cli/src/utils/registry.ts:80-103`.
+pub fn robot_args(profile: &RobotProfile) -> Vec<String> {
+    let mut args = vec![
+        format!("--robot.type={}", profile.robot_type),
+        format!("--robot.port={}", profile.port),
+        format!("--robot.id={}", profile.id),
+    ];
+    if let Some(dir) = &profile.calibration_dir {
+        args.push(format!("--robot.calibration_dir={dir}"));
+    }
+    if !profile.cameras.is_empty() {
+        // Build {name: {type, index_or_path, width?, height?, fps?}}
+        let mut cams = serde_json::Map::new();
+        for cam in &profile.cameras {
+            let mut entry = serde_json::Map::new();
+            entry.insert("type".into(), serde_json::json!(cam.camera_type));
+            entry.insert("index_or_path".into(), serde_json::json!(cam.index));
+            if let Some(w) = cam.width {
+                entry.insert("width".into(), serde_json::json!(w));
+            }
+            if let Some(h) = cam.height {
+                entry.insert("height".into(), serde_json::json!(h));
+            }
+            if let Some(f) = cam.fps {
+                entry.insert("fps".into(), serde_json::json!(f));
+            }
+            cams.insert(cam.name.clone(), serde_json::Value::Object(entry));
+        }
+        let json = serde_json::to_string(&serde_json::Value::Object(cams))
+            .unwrap_or_else(|_| "{}".to_string());
+        args.push(format!("--robot.cameras={json}"));
+    }
+    args
+}
+
+/// Build the `--teleop.*` argument vector. Empty when the profile
+/// has no teleop config.
+pub fn teleop_args(profile: &RobotProfile) -> Vec<String> {
+    let Some(tel) = &profile.teleop else {
+        return Vec::new();
+    };
+    let mut args = vec![
+        format!("--teleop.type={}", tel.teleop_type),
+        format!("--teleop.port={}", tel.port),
+    ];
+    if let Some(id) = &tel.id {
+        args.push(format!("--teleop.id={id}"));
+    }
+    args
+}
+
 /// Render a profile for `roboctl robot show` and the `add` confirmation.
 pub fn print_profile(profile: &RobotProfile) {
     println!("  Type:    {}", profile.robot_type);
@@ -206,6 +259,54 @@ mod tests {
         upsert(&mut reg, p);
         let s = toml::to_string(&reg).unwrap();
         assert!(!s.contains("cameras = "));
+    }
+
+    #[test]
+    fn robot_args_matches_ts_layout() {
+        let p = sample();
+        let args = robot_args(&p);
+        assert!(args.contains(&"--robot.type=so101_follower".to_string()));
+        assert!(args.contains(&"--robot.port=/dev/ttyACM0".to_string()));
+        assert!(args.contains(&"--robot.id=my-so101".to_string()));
+        assert!(args.contains(&"--robot.calibration_dir=/tmp/cal".to_string()));
+        // Cameras are emitted as one JSON-encoded arg.
+        let cams = args.iter().find(|a| a.starts_with("--robot.cameras=")).unwrap();
+        assert!(cams.contains("\"wrist\""));
+        assert!(cams.contains("\"type\":\"opencv\""));
+        assert!(cams.contains("\"index_or_path\":0"));
+        assert!(cams.contains("\"width\":320"));
+    }
+
+    #[test]
+    fn robot_args_skips_cameras_and_caldir_when_none() {
+        let mut p = sample();
+        p.cameras.clear();
+        p.calibration_dir = None;
+        let args = robot_args(&p);
+        assert_eq!(args.len(), 3);
+        assert!(!args.iter().any(|a| a.starts_with("--robot.cameras=")));
+        assert!(!args.iter().any(|a| a.starts_with("--robot.calibration_dir=")));
+    }
+
+    #[test]
+    fn teleop_args_builds_type_port_id() {
+        let p = sample();
+        let args = teleop_args(&p);
+        assert_eq!(
+            args,
+            vec![
+                "--teleop.type=so101_leader".to_string(),
+                "--teleop.port=/dev/ttyACM1".to_string(),
+                "--teleop.id=leader-01".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn teleop_args_is_empty_without_teleop() {
+        let mut p = sample();
+        p.teleop = None;
+        assert!(teleop_args(&p).is_empty());
     }
 
     #[test]
