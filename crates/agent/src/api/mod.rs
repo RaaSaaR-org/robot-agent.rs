@@ -101,5 +101,13 @@ pub fn build_router(app_state: AppState) -> Router {
             "/.well-known/agent-card.json",
             get(agent_card::get_agent_card),
         )
+        .route(
+            "/api/v1/robots/:id/skills/execute",
+            post(skills::post_execute),
+        )
+        .route(
+            "/api/v1/robots/:id/skills/abort",
+            post(skills::post_abort),
+        )
         .with_state(app_state)
 }

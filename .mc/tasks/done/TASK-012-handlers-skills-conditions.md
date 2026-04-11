@@ -4,7 +4,7 @@ aliases:
 - TASK-012
 title: 'handlers: skills + conditions'
 slug: handlers-skills-conditions
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - rest
 sprint: ''
 depends_on:
-- '[[TASK-010]]'
+- "[[TASK-010]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # handlers: skills + conditions
 
@@ -61,3 +63,4 @@ Two endpoints the server's `SkillExecutionService` calls. Semantics are not docu
 - `cargo test -p robot_agent` — for each known skill (enumerate from TS), happy-path test.
 - For conditions: test true case + false case.
 - E2E: server-side `SkillExecutionService` exists in tests; if there's a fixture, point it at the Rust daemon and confirm parity.
+%% mc-links: [[TASK-010]] %%
