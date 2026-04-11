@@ -4,7 +4,7 @@ aliases:
 - TASK-021
 title: 'roboctl: status + health subcommands'
 slug: roboctl-status-health
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,12 +14,14 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-019]]'
-- '[[TASK-028]]'
+- "[[TASK-019]]"
+- "[[TASK-028]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: status + health
 
@@ -58,3 +60,4 @@ pub async fn run(client: &RobotAgentClient, json: bool) -> anyhow::Result<()> {
 
 - `cargo test -p roboctl` — wiremock the daemon, run `status` against it, assert stdout contains expected substrings.
 - Manual: against a running daemon, `roboctl status` and `roboctl health`.
+%% mc-links: [[TASK-019]] [[TASK-028]] %%

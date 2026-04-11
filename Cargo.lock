@@ -1345,6 +1345,7 @@ dependencies = [
  "confy",
  "robot_agent_api",
  "serde",
+ "serde_json",
  "tempfile",
  "tokio",
  "toml",

@@ -6,19 +6,29 @@
 //! task that fills in its behavior.
 
 mod cli;
+mod commands;
 mod config;
 
+use anyhow::Context;
 use clap::Parser;
+use robot_agent_api::client::RobotAgentClient;
 
 use crate::cli::{Cli, Command, ConfigCommand, OutputFormat, RobotCommand};
 use crate::config::{UserConfig, KNOWN_KEYS};
 
-fn main() -> anyhow::Result<()> {
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
     let args = Cli::parse();
-    dispatch(args)
+    match dispatch(args).await {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            eprintln!("error: {e:#}");
+            std::process::exit(1);
+        }
+    }
 }
 
-fn dispatch(args: Cli) -> anyhow::Result<()> {
+async fn dispatch(args: Cli) -> anyhow::Result<()> {
     // Load persistent user config first — downstream commands may
     // need the default_robot_id / color_enabled / format values.
     // `confy::load` returns defaults when the file doesn't exist.
@@ -29,14 +39,28 @@ fn dispatch(args: Cli) -> anyhow::Result<()> {
     let resolved_url = resolve_url(args.url.as_deref(), &user_cfg);
     let format = args.format;
 
+    // Resolve the robot id the same way — CLI flag → user config.
+    // Commands that need auto-discovery (status) hit /api/v1/health
+    // on their own when this is None.
+    let robot_id: Option<String> = args
+        .robot
+        .clone()
+        .or_else(|| user_cfg.default_robot_id.clone());
+
     match args.command {
         None => {
             // TS roboctl drops into a REPL when invoked without a
             // subcommand. Rust REPL is TASK-027.
             println!("roboctl REPL: not yet implemented (see TASK-027). Try --help.");
         }
-        Some(Command::Health) => stub("health", "TASK-021", &resolved_url, format),
-        Some(Command::Status) => stub("status", "TASK-021", &resolved_url, format),
+        Some(Command::Health) => {
+            let client = build_client(&resolved_url)?;
+            commands::health::run(&client, format).await?;
+        }
+        Some(Command::Status) => {
+            let client = build_client(&resolved_url)?;
+            commands::status::run(&client, robot_id.as_deref(), format).await?;
+        }
         Some(Command::Telemetry { watch }) => {
             let mode = if watch { " --watch" } else { "" };
             stub(
@@ -174,6 +198,13 @@ fn handle_config(sub: ConfigCommand) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Build a `RobotAgentClient` at the resolved URL, with a helpful
+/// error message when the URL is malformed.
+fn build_client(url: &str) -> anyhow::Result<RobotAgentClient> {
+    RobotAgentClient::new(url)
+        .with_context(|| format!("failed to construct robot agent client for {url}"))
 }
 
 /// Resolve the robot agent URL from the first configured source:
