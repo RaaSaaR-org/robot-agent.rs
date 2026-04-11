@@ -4,7 +4,7 @@ aliases:
 - TASK-049
 title: 'feat: clients/vla_server — typed HTTP client'
 slug: feat-clients-vla-server-typed-http-client
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -17,6 +17,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 
 # feat: clients/vla_server — typed HTTP client
