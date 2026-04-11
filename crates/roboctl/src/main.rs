@@ -8,6 +8,7 @@
 mod cli;
 mod commands;
 mod config;
+mod registry;
 
 use anyhow::Context;
 use clap::Parser;
@@ -127,27 +128,33 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
             commands::control::run_home(&client, robot_id.as_deref(), format).await?;
         }
         Some(Command::Robot(sub)) => match sub {
-            RobotCommand::Add { name, .. } => stub(
-                &format!("robot add {name}"),
-                "TASK-025",
-                &resolved_url,
-                format,
-            ),
-            RobotCommand::List => {
-                stub("robot list", "TASK-025", &resolved_url, format);
+            RobotCommand::Add {
+                name,
+                robot_type,
+                port,
+                id,
+                calibration_dir,
+                teleop_type,
+                teleop_port,
+                teleop_id,
+            } => {
+                commands::robot::run_add(
+                    name,
+                    robot_type,
+                    port,
+                    id,
+                    calibration_dir,
+                    teleop_type,
+                    teleop_port,
+                    teleop_id,
+                )
+                .await?;
             }
-            RobotCommand::Show { name } => stub(
-                &format!("robot show {name}"),
-                "TASK-025",
-                &resolved_url,
-                format,
-            ),
-            RobotCommand::Remove { name } => stub(
-                &format!("robot remove {name}"),
-                "TASK-025",
-                &resolved_url,
-                format,
-            ),
+            RobotCommand::List => commands::robot::run_list().await?,
+            RobotCommand::Show { name } => commands::robot::run_show(name).await?,
+            RobotCommand::Remove { name } => {
+                commands::robot::run_remove(name).await?
+            }
         },
         Some(Command::Calibrate { name }) => stub(
             &format!("calibrate {name}"),

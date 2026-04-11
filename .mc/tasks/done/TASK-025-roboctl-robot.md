@@ -4,7 +4,7 @@ aliases:
 - TASK-025
 title: 'roboctl: robot (detail / register info)'
 slug: roboctl-robot
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,12 +14,14 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-019]]'
-- '[[TASK-028]]'
+- "[[TASK-019]]"
+- "[[TASK-028]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: robot
 
@@ -52,3 +54,4 @@ Likely subcommands (verify against TS):
 
 - `cargo test -p roboctl` — wiremock for each verb, assert correct request.
 - Manual: `roboctl robot info`, `roboctl robot card | jq` (the latter pipes through `jq`, so output must be valid JSON).
+%% mc-links: [[TASK-019]] [[TASK-028]] %%

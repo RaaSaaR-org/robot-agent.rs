@@ -184,15 +184,27 @@ pub enum RobotCommand {
     Add {
         /// Profile name
         name: String,
-        /// Robot type (e.g. so101)
-        #[arg(long)]
+        /// Robot type (e.g. so101_follower)
+        #[arg(long = "type", value_name = "TYPE")]
         robot_type: String,
-        /// Serial port path
+        /// Serial port path (e.g. /dev/ttyACM0)
         #[arg(long)]
         port: String,
-        /// Profile ID (defaults to name)
+        /// Robot ID passed to LeRobot (defaults to name)
         #[arg(long)]
         id: Option<String>,
+        /// Calibration directory
+        #[arg(long = "calibration-dir")]
+        calibration_dir: Option<String>,
+        /// Teleop leader type (e.g. so101_leader)
+        #[arg(long = "teleop-type")]
+        teleop_type: Option<String>,
+        /// Teleop leader serial port
+        #[arg(long = "teleop-port")]
+        teleop_port: Option<String>,
+        /// Teleop leader ID
+        #[arg(long = "teleop-id")]
+        teleop_id: Option<String>,
     },
     /// List all robot profiles
     List,
@@ -387,8 +399,8 @@ mod tests {
             "robot",
             "add",
             "my-so101",
-            "--robot-type",
-            "so101",
+            "--type",
+            "so101_follower",
             "--port",
             "/dev/ttyACM0",
         ])
@@ -399,11 +411,58 @@ mod tests {
                 robot_type,
                 port,
                 id,
+                teleop_type,
+                teleop_port,
+                ..
             })) => {
                 assert_eq!(name, "my-so101");
-                assert_eq!(robot_type, "so101");
+                assert_eq!(robot_type, "so101_follower");
                 assert_eq!(port, "/dev/ttyACM0");
                 assert!(id.is_none());
+                assert!(teleop_type.is_none());
+                assert!(teleop_port.is_none());
+            }
+            _ => panic!("expected Robot::Add"),
+        }
+    }
+
+    #[test]
+    fn robot_add_with_teleop() {
+        let cli = Cli::try_parse_from([
+            "roboctl",
+            "robot",
+            "add",
+            "my-so101",
+            "--type",
+            "so101_follower",
+            "--port",
+            "/dev/ttyACM0",
+            "--id",
+            "so101-arm-001",
+            "--calibration-dir",
+            "/tmp/cal",
+            "--teleop-type",
+            "so101_leader",
+            "--teleop-port",
+            "/dev/ttyACM1",
+            "--teleop-id",
+            "leader-01",
+        ])
+        .unwrap();
+        match cli.command {
+            Some(Command::Robot(RobotCommand::Add {
+                id,
+                calibration_dir,
+                teleop_type,
+                teleop_port,
+                teleop_id,
+                ..
+            })) => {
+                assert_eq!(id.as_deref(), Some("so101-arm-001"));
+                assert_eq!(calibration_dir.as_deref(), Some("/tmp/cal"));
+                assert_eq!(teleop_type.as_deref(), Some("so101_leader"));
+                assert_eq!(teleop_port.as_deref(), Some("/dev/ttyACM1"));
+                assert_eq!(teleop_id.as_deref(), Some("leader-01"));
             }
             _ => panic!("expected Robot::Add"),
         }
