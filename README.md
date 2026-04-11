@@ -49,6 +49,36 @@ mc show TASK-001                  # task details
 mc task move TASK-001 done        # mark complete
 ```
 
+## Build for Pi (aarch64 cross-compile)
+
+Cross-compile both binaries from macOS to a Raspberry Pi 5 using
+[`cross`](https://github.com/cross-rs/cross) (Docker-based, no host
+toolchain). Install once:
+
+```bash
+# 0.2.5 from crates.io is too old for Apple Silicon hosts — use main
+cargo install cross --git https://github.com/cross-rs/cross --locked
+```
+
+Then:
+
+```bash
+./scripts/build-pi.sh
+```
+
+Builds + strips both binaries to ~5–6 MB:
+
+```
+target/aarch64-unknown-linux-gnu/release/robot-agent
+target/aarch64-unknown-linux-gnu/release/roboctl
+```
+
+`scp` them to a Pi 5:
+
+```bash
+scp target/aarch64-unknown-linux-gnu/release/{robot-agent,roboctl} pi@<host>:~/
+```
+
 ## Reference (TS sources we are porting from)
 
 - Daemon: `../robot-management-system/robot-agent/src/`

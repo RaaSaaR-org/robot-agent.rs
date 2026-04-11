@@ -4,7 +4,7 @@ aliases:
 - TASK-029
 title: 'deploy: cross-compile both bins to aarch64-unknown-linux-gnu'
 slug: cross-compile-aarch64
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -18,6 +18,7 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
 
 # deploy: cross-compile to ARM64
 
