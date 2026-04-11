@@ -4,7 +4,7 @@ aliases:
 - TASK-023
 title: 'roboctl: control (send commands)'
 slug: roboctl-control
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-019]]'
+- "[[TASK-019]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: control
 
@@ -54,3 +56,4 @@ Reject if response indicates the robot is e-stopped (translate to a non-zero exi
 
 - `cargo test -p roboctl` — wiremock, send each control verb, assert the right `Command.kind` is on the wire.
 - Manual: `roboctl control move 1.0 2.0 --zone "Workshop"`.
+%% mc-links: [[TASK-019]] %%

@@ -13,6 +13,7 @@
 //!   on the response DTO. `Table` and `Minimal` use tiny in-crate
 //!   formatters until TASK-028 introduces proper table printing.
 
+pub mod control;
 pub mod health;
 pub mod status;
 pub mod telemetry;

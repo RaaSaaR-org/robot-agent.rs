@@ -78,35 +78,55 @@ async fn dispatch(args: Cli) -> anyhow::Result<()> {
             &resolved_url,
             format,
         ),
-        Some(Command::Move { x, y, zone, floor }) => stub(
-            &format!(
-                "move {x} {y}{}{}",
-                zone.map(|z| format!(" zone={z}")).unwrap_or_default(),
-                floor.map(|f| format!(" floor={f}")).unwrap_or_default(),
-            ),
-            "TASK-023",
-            &resolved_url,
-            format,
-        ),
-        Some(Command::Stop) => stub("stop", "TASK-023", &resolved_url, format),
-        Some(Command::EmergencyStop { reason }) => stub(
-            &format!(
-                "emergency-stop{}",
-                reason.map(|r| format!(" reason={r:?}")).unwrap_or_default(),
-            ),
-            "TASK-023",
-            &resolved_url,
-            format,
-        ),
-        Some(Command::Pickup { object_id }) => stub(
-            &format!("pickup {object_id}"),
-            "TASK-023",
-            &resolved_url,
-            format,
-        ),
-        Some(Command::Drop) => stub("drop", "TASK-023", &resolved_url, format),
-        Some(Command::Charge) => stub("charge", "TASK-023", &resolved_url, format),
-        Some(Command::Home) => stub("home", "TASK-023", &resolved_url, format),
+        Some(Command::Move { x, y, zone, floor }) => {
+            let client = build_client(&resolved_url)?;
+            commands::control::run_move(
+                &client,
+                robot_id.as_deref(),
+                format,
+                x,
+                y,
+                zone,
+                floor,
+            )
+            .await?;
+        }
+        Some(Command::Stop) => {
+            let client = build_client(&resolved_url)?;
+            commands::control::run_stop(&client, robot_id.as_deref(), format).await?;
+        }
+        Some(Command::EmergencyStop { reason }) => {
+            let client = build_client(&resolved_url)?;
+            commands::control::run_emergency_stop(
+                &client,
+                robot_id.as_deref(),
+                format,
+                reason,
+            )
+            .await?;
+        }
+        Some(Command::Pickup { object_id }) => {
+            let client = build_client(&resolved_url)?;
+            commands::control::run_pickup(
+                &client,
+                robot_id.as_deref(),
+                format,
+                object_id,
+            )
+            .await?;
+        }
+        Some(Command::Drop) => {
+            let client = build_client(&resolved_url)?;
+            commands::control::run_drop(&client, robot_id.as_deref(), format).await?;
+        }
+        Some(Command::Charge) => {
+            let client = build_client(&resolved_url)?;
+            commands::control::run_charge(&client, robot_id.as_deref(), format).await?;
+        }
+        Some(Command::Home) => {
+            let client = build_client(&resolved_url)?;
+            commands::control::run_home(&client, robot_id.as_deref(), format).await?;
+        }
         Some(Command::Robot(sub)) => match sub {
             RobotCommand::Add { name, .. } => stub(
                 &format!("robot add {name}"),
