@@ -6,9 +6,8 @@
 //! within a bounded time. We default to 30 seconds with a 1 Hz check rate
 //! (so worst-case reaction is ~31s).
 //!
-//! This module owns the watchdog loop; the HTTP handlers for the safety
-//! endpoints live in `crate::api::safety` and write into the same
-//! `SafetyState` that the watchdog reads.
+//! The HTTP handlers for the safety endpoints live in `crate::api::safety`
+//! and write into the same `SafetyState` that this watchdog reads.
 //!
 //! Grace period behavior: if the daemon has **never** received a
 //! heartbeat since startup, the watchdog is a no-op. Once the first
@@ -23,6 +22,7 @@ use tokio::task::JoinHandle;
 use tracing::{info, warn};
 
 use crate::api::AppState;
+use crate::util::time::iso8601_now;
 
 /// Default communication timeout. ISO 10218-1 doesn't mandate a specific
 /// value, but 30s is the threshold the TS SafetyMonitor uses and the
@@ -36,7 +36,7 @@ pub const DEFAULT_HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(30);
 ///
 /// Idempotent: once e-stopped, no further triggers until reset.
 /// Returns the `JoinHandle` so tests can abort the task deterministically.
-pub fn spawn_watchdog(
+pub fn spawn_safety_watchdog(
     app: AppState,
     timeout: Duration,
     check_interval: Duration,
@@ -89,7 +89,7 @@ pub fn spawn_watchdog(
                     s.status = RobotStatus::Error;
                     s.current_task_name =
                         Some("Safety: communication timeout".to_string());
-                    s.updated_at = crate::util::time::iso8601_now();
+                    s.updated_at = iso8601_now();
                 }
             }
         }
@@ -99,9 +99,9 @@ pub fn spawn_watchdog(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clients::sidecar::SidecarClient;
     use crate::config::Config;
     use crate::embodiment::load_so101;
-    use crate::clients::sidecar::SidecarClient;
     use crate::state::SharedState;
     use crate::telemetry::{parse_robot_type, Telemetry};
     use robot_agent_api::types::EStopStatus;
@@ -150,9 +150,7 @@ mod tests {
     #[tokio::test]
     async fn watchdog_is_no_op_without_heartbeat() {
         let app = test_app();
-        // Short timeout + fast tick — if the grace period isn't respected,
-        // this would e-stop within 50ms.
-        let handle = spawn_watchdog(
+        let handle = spawn_safety_watchdog(
             app.clone(),
             Duration::from_millis(20),
             Duration::from_millis(5),
@@ -167,12 +165,11 @@ mod tests {
     async fn watchdog_triggers_after_timeout() {
         let app = test_app();
         app.safety_state.record_heartbeat().await;
-        let handle = spawn_watchdog(
+        let handle = spawn_safety_watchdog(
             app.clone(),
-            Duration::from_millis(50),  // very short for the test
+            Duration::from_millis(50),
             Duration::from_millis(10),
         );
-        // Wait > timeout + at least one tick.
         tokio::time::sleep(Duration::from_millis(200)).await;
         assert!(app.safety_state.is_triggered().await);
         let estop = app.safety_state.estop().await;
@@ -194,10 +191,8 @@ mod tests {
 
         let timeout = Duration::from_millis(100);
         let interval = Duration::from_millis(20);
-        let handle = spawn_watchdog(app.clone(), timeout, interval);
+        let handle = spawn_safety_watchdog(app.clone(), timeout, interval);
 
-        // Start measuring at the point where the heartbeat is fresh. We
-        // expect a trigger no later than timeout + 2*interval after that.
         let start = std::time::Instant::now();
         loop {
             if app.safety_state.is_triggered().await {
@@ -209,7 +204,6 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
         let elapsed = start.elapsed();
-        // timeout is 100ms, interval is 20ms → strict upper bound ~140ms.
         assert!(
             elapsed <= timeout + 2 * interval + Duration::from_millis(50),
             "reaction took {elapsed:?}, max = {:?}",
@@ -224,13 +218,12 @@ mod tests {
         app.safety_state
             .trigger_estop(EStopTrigger::Server, "prior trigger".into())
             .await;
-        let handle = spawn_watchdog(
+        let handle = spawn_safety_watchdog(
             app.clone(),
             Duration::from_millis(10),
             Duration::from_millis(5),
         );
         tokio::time::sleep(Duration::from_millis(60)).await;
-        // Reason should still be the prior one, not overwritten.
         let estop = app.safety_state.estop().await;
         assert_eq!(estop.triggered_by, Some(EStopTrigger::Server));
         assert_eq!(estop.reason.as_deref(), Some("prior trigger"));
@@ -241,12 +234,11 @@ mod tests {
     async fn fresh_heartbeat_resets_age_and_prevents_trigger() {
         let app = test_app();
         app.safety_state.record_heartbeat().await;
-        let handle = spawn_watchdog(
+        let handle = spawn_safety_watchdog(
             app.clone(),
             Duration::from_millis(80),
             Duration::from_millis(10),
         );
-        // Heartbeat every 30ms — stays well under the 80ms timeout.
         for _ in 0..8 {
             tokio::time::sleep(Duration::from_millis(30)).await;
             app.safety_state.record_heartbeat().await;

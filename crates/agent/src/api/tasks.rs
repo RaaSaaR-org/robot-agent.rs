@@ -1,4 +1,4 @@
-//! Handlers + worker for the server-pushed task queue.
+//! HTTP handlers for the server-pushed task queue.
 //!
 //!  - `POST   /api/v1/robots/:id/tasks`           — enqueue (202 / 503 / 400)
 //!  - `GET    /api/v1/robots/:id/tasks`           — current queue + running task
@@ -8,13 +8,12 @@
 //! handlers in `rest-routes.ts:420-532`. The queue is FIFO with priority
 //! sort (`critical > high > normal > low`), capped at 5.
 //!
-//! The TS daemon also POSTs task status updates back to the server
-//! (`/api/processes/tasks/:id/status`); we omit that callback for now —
-//! shadow testing only needs the handler shapes to match. If/when the
-//! server's task lifecycle becomes load-bearing for the Rust port, the
-//! worker is the place to add it.
-
-use std::time::Duration;
+//! The background worker that drains the queue lives in
+//! `crate::loops::task_worker` (TASK-047). The TS daemon also POSTs task
+//! status updates back to the server (`/api/processes/tasks/:id/status`);
+//! we omit that callback for now — shadow testing only needs the handler
+//! shapes to match. If/when the server's task lifecycle becomes
+//! load-bearing for the Rust port, the worker is the place to add it.
 
 use axum::{
     extract::{Path, State},
@@ -26,11 +25,10 @@ use robot_agent_api::types::{
     PushedTask, RobotStatus, TaskAcceptedResponse, TaskCancelledResponse, TaskQueueResponse,
 };
 use serde::Serialize;
-use tracing::{debug, info};
+use tracing::info;
 
 use super::AppState;
 use crate::state::CancelResult;
-use crate::util::time::iso8601_now;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -162,61 +160,6 @@ pub async fn delete_task(
             "TASK_NOT_FOUND",
             format!("Task {task_id} not found or already completed"),
         )),
-    }
-}
-
-/// Background worker — drains the queue sequentially. Spawned once at
-/// startup from `main.rs`. The TS version recurses; we use a simple loop
-/// driven by a `Notify` so the worker stays asleep when the queue is empty.
-///
-/// Each task "execution" mirrors the in-memory simulation in
-/// `CommandExecutor.ts`: we set `current_task_id` / `current_task_name` on
-/// the shared state, wait briefly to model the action duration, and then
-/// clear the slot. Real arm motion happens through the VLA loop, not here.
-pub async fn run_worker(app: AppState) {
-    let notify = app.tasks.notify_handle();
-    info!("task queue worker started");
-    loop {
-        notify.notified().await;
-        while let Some(task) = app.tasks.pop_for_execution().await {
-            let task_id = task.id.clone();
-            debug!(task_id = %task_id, instruction = %task.instruction, "executing task");
-
-            {
-                let mut s = app.state.write().await;
-                s.current_task_id = Some(task_id.clone());
-                s.current_task_name = Some(task.instruction.clone());
-                s.updated_at = iso8601_now();
-            }
-
-            // Simulate the action. Wait actions get their durationMs honoured;
-            // everything else returns "instantly" (50ms) like the TS in-memory
-            // simulation.
-            let duration = match task.action_type {
-                robot_agent_api::types::TaskActionType::Wait => task
-                    .action_config
-                    .get("durationMs")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(1_000),
-                _ => 50,
-            };
-            tokio::time::sleep(Duration::from_millis(duration)).await;
-
-            // If cancel() cleared the current slot under us, drop the task
-            // silently — the cancellation already returned 200 to the caller.
-            if app.tasks.current_is(&task_id).await {
-                app.tasks.complete().await;
-            }
-
-            {
-                let mut s = app.state.write().await;
-                if s.current_task_id.as_deref() == Some(task_id.as_str()) {
-                    s.current_task_id = None;
-                    s.current_task_name = None;
-                    s.updated_at = iso8601_now();
-                }
-            }
-        }
     }
 }
 

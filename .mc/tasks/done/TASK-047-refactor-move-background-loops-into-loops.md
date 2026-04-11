@@ -4,7 +4,7 @@ aliases:
 - TASK-047
 title: 'refactor: move background loops into loops/'
 slug: refactor-move-background-loops-into-loops
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -17,6 +17,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 
 # refactor: move background loops into loops/

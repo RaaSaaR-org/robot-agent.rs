@@ -1,26 +1,35 @@
 //! robot-agent — Rust port of the NeoDEM robot-agent daemon.
 //!
-//! Module skeleton lives in sibling files; handlers and behavior arrive in
-//! TASK-004..018. Run `mc task next` inside this repo to see what to build
-//! next.
+//! `main.rs` only wires things up. Concerns live under:
+//!
+//! - `api/`      — axum HTTP handlers (`build_router`, `AppState`)
+//! - `clients/`  — outbound HTTP clients (sidecar, vla-server)
+//! - `config.rs` — env → `Config`
+//! - `embodiment.rs` — so101.yaml loader
+//! - `state/`    — shared runtime state (robot, commands, tasks, safety)
+//! - `loops/`    — singleton background tasks (state_poller,
+//!                 safety_watchdog, task_worker)
+//! - `telemetry.rs` — host metrics via sysinfo (will be renamed to
+//!                 `host_metrics` in TASK-048)
+//! - `util/`     — time helpers
 
 mod api;
 mod clients;
 mod config;
 mod embodiment;
-mod safety;
+mod loops;
 mod state;
 mod telemetry;
 mod util;
+
+use std::time::Duration;
 
 use anyhow::Result;
 use tokio::net::TcpListener;
 use tracing::info;
 
-use std::time::Duration;
-
 use crate::api::{build_router, AppState};
-use crate::clients::sidecar::{spawn_polling_loop, SidecarClient};
+use crate::clients::sidecar::SidecarClient;
 use crate::config::Config;
 use crate::state::SharedState;
 use crate::telemetry::{parse_robot_type, Telemetry};
@@ -59,30 +68,18 @@ async fn main() -> Result<()> {
     let port = config.port;
     let app_state = AppState::new(config, state, embodiment, sidecar, telemetry);
 
-    // Spawn the task queue worker before binding the listener so any tasks
-    // pushed during startup are picked up immediately.
-    {
-        let worker_state = app_state.clone();
-        tokio::spawn(async move {
-            api::tasks::run_worker(worker_state).await;
-        });
-    }
-
-    // Spawn the sidecar state polling loop. Replaces the TS SimulationEngine
-    // tick — on the Pi the truth is the real arm via the sidecar.
-    spawn_polling_loop(
+    // Spawn all three singleton background loops before binding the
+    // listener. Any tasks pushed during startup are picked up immediately.
+    loops::spawn_task_worker(app_state.clone());
+    loops::spawn_state_poller(
         app_state.sidecar.clone(),
         app_state.state.clone(),
         app_state.joint_readings.clone(),
         Duration::from_millis(500),
     );
-
-    // Spawn the ISO 10218-1 heartbeat watchdog. Grace period until the
-    // first server heartbeat arrives; then a 30s timeout triggers a
-    // system e-stop.
-    safety::spawn_watchdog(
+    loops::spawn_safety_watchdog(
         app_state.clone(),
-        safety::DEFAULT_HEARTBEAT_TIMEOUT,
+        loops::DEFAULT_HEARTBEAT_TIMEOUT,
         Duration::from_secs(1),
     );
 
@@ -90,7 +87,7 @@ async fn main() -> Result<()> {
 
     let addr = format!("0.0.0.0:{port}");
     let listener = TcpListener::bind(&addr).await?;
-    info!("robot-agent (scaffold) listening on {addr}");
+    info!("robot-agent listening on {addr}");
 
     axum::serve(listener, app).await?;
     Ok(())
