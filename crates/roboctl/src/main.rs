@@ -6,10 +6,12 @@
 //! task that fills in its behavior.
 
 mod cli;
+mod config;
 
 use clap::Parser;
 
-use crate::cli::{Cli, Command, OutputFormat, RobotCommand};
+use crate::cli::{Cli, Command, ConfigCommand, OutputFormat, RobotCommand};
+use crate::config::{UserConfig, KNOWN_KEYS};
 
 fn main() -> anyhow::Result<()> {
     let args = Cli::parse();
@@ -17,9 +19,14 @@ fn main() -> anyhow::Result<()> {
 }
 
 fn dispatch(args: Cli) -> anyhow::Result<()> {
-    // Resolve the target URL for future handlers. Order: --url →
-    // $ROBOT_AGENT_URL → persistent config (TASK-020) → default.
-    let resolved_url = resolve_url(args.url.as_deref());
+    // Load persistent user config first — downstream commands may
+    // need the default_robot_id / color_enabled / format values.
+    // `confy::load` returns defaults when the file doesn't exist.
+    let user_cfg = config::load().unwrap_or_default();
+
+    // Resolve the target URL: --url → $ROBOT_AGENT_URL → user_cfg →
+    // built-in default.
+    let resolved_url = resolve_url(args.url.as_deref(), &user_cfg);
     let format = args.format;
 
     match args.command {
@@ -125,15 +132,54 @@ fn dispatch(args: Cli) -> anyhow::Result<()> {
             &resolved_url,
             format,
         ),
+        Some(Command::Config(sub)) => handle_config(sub)?,
     }
     Ok(())
 }
 
-/// Resolve the robot agent URL from the first configured source.
-///
-/// Config-file lookup (TASK-020) is missing from this chain until that
-/// task lands.
-fn resolve_url(flag: Option<&str>) -> String {
+/// Handle the `roboctl config ...` subcommand. Loads fresh, mutates,
+/// saves. Errors propagate with `anyhow::Context` for a clean CLI
+/// error message.
+fn handle_config(sub: ConfigCommand) -> anyhow::Result<()> {
+    match sub {
+        ConfigCommand::List => {
+            let cfg = config::load()?;
+            for key in KNOWN_KEYS {
+                if let Some(v) = config::get_field(&cfg, key) {
+                    println!("{key} = {v}");
+                }
+            }
+        }
+        ConfigCommand::Get { key } => {
+            let cfg = config::load()?;
+            match config::get_field(&cfg, &key) {
+                Some(v) => println!("{v}"),
+                None => {
+                    anyhow::bail!(
+                        "unknown config key: {key} (known: {})",
+                        KNOWN_KEYS.join(", ")
+                    );
+                }
+            }
+        }
+        ConfigCommand::Set { key, value } => {
+            let mut cfg = config::load()?;
+            config::set_field(&mut cfg, &key, &value)?;
+            config::save(&cfg)?;
+            println!("set {key} = {value}");
+        }
+        ConfigCommand::Path => {
+            let p = config::config_path()?;
+            println!("{}", p.display());
+        }
+    }
+    Ok(())
+}
+
+/// Resolve the robot agent URL from the first configured source:
+/// `--url` flag → `$ROBOT_AGENT_URL` → user config `default_url` →
+/// built-in fallback.
+fn resolve_url(flag: Option<&str>, user_cfg: &UserConfig) -> String {
     if let Some(u) = flag {
         return u.to_string();
     }
@@ -141,6 +187,9 @@ fn resolve_url(flag: Option<&str>) -> String {
         if !u.is_empty() {
             return u;
         }
+    }
+    if !user_cfg.default_url.is_empty() {
+        return user_cfg.default_url.clone();
     }
     "http://localhost:41243".to_string()
 }
@@ -154,25 +203,59 @@ fn stub(subcommand: &str, task: &str, url: &str, format: OutputFormat) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
 
-    #[test]
-    fn resolve_url_flag_wins() {
-        let u = resolve_url(Some("http://pi:41243"));
-        assert_eq!(u, "http://pi:41243");
+    // Env-var mutation must be serialized — Rust's test runner is
+    // multi-threaded and set_var is process-global.
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    fn cfg_with_url(url: &str) -> UserConfig {
+        UserConfig {
+            default_url: url.into(),
+            ..UserConfig::default()
+        }
     }
 
     #[test]
-    fn resolve_url_default_when_no_flag_no_env() {
-        std::env::remove_var("ROBOT_AGENT_URL");
-        let u = resolve_url(None);
-        assert_eq!(u, "http://localhost:41243");
-    }
-
-    #[test]
-    fn resolve_url_env_is_used() {
+    fn resolve_url_flag_wins_over_everything() {
+        let _g = ENV_LOCK.lock().unwrap();
         std::env::set_var("ROBOT_AGENT_URL", "http://env-host:9999");
-        let u = resolve_url(None);
+        let cfg = cfg_with_url("http://cfg-host:7777");
+        let u = resolve_url(Some("http://flag-host:8888"), &cfg);
+        assert_eq!(u, "http://flag-host:8888");
+        std::env::remove_var("ROBOT_AGENT_URL");
+    }
+
+    #[test]
+    fn resolve_url_env_wins_over_config() {
+        let _g = ENV_LOCK.lock().unwrap();
+        std::env::set_var("ROBOT_AGENT_URL", "http://env-host:9999");
+        let cfg = cfg_with_url("http://cfg-host:7777");
+        let u = resolve_url(None, &cfg);
         assert_eq!(u, "http://env-host:9999");
         std::env::remove_var("ROBOT_AGENT_URL");
+    }
+
+    #[test]
+    fn resolve_url_config_used_when_no_flag_no_env() {
+        let _g = ENV_LOCK.lock().unwrap();
+        std::env::remove_var("ROBOT_AGENT_URL");
+        let cfg = cfg_with_url("http://cfg-host:7777");
+        let u = resolve_url(None, &cfg);
+        assert_eq!(u, "http://cfg-host:7777");
+    }
+
+    #[test]
+    fn resolve_url_default_when_nothing_set() {
+        let _g = ENV_LOCK.lock().unwrap();
+        std::env::remove_var("ROBOT_AGENT_URL");
+        // UserConfig::default() already has http://localhost:41243; use
+        // an empty URL to force the fallback branch.
+        let cfg = UserConfig {
+            default_url: String::new(),
+            ..UserConfig::default()
+        };
+        let u = resolve_url(None, &cfg);
+        assert_eq!(u, "http://localhost:41243");
     }
 }

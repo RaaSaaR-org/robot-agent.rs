@@ -149,6 +149,30 @@ pub enum Command {
         /// Optional filter string (e.g. model name)
         filter: Option<String>,
     },
+
+    /// Manage persistent roboctl user config
+    #[command(subcommand)]
+    Config(ConfigCommand),
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ConfigCommand {
+    /// Show all config keys + their current values
+    List,
+    /// Print one config value
+    Get {
+        /// Key name (e.g. `default_url`)
+        key: String,
+    },
+    /// Set a config value and save to disk
+    Set {
+        /// Key name (e.g. `default_url`)
+        key: String,
+        /// Value string
+        value: String,
+    },
+    /// Print the on-disk path roboctl uses for its config file
+    Path,
 }
 
 #[derive(Subcommand, Debug)]
@@ -400,6 +424,54 @@ mod tests {
         assert!(matches!(
             cli.command,
             Some(Command::FindCameras { filter: Some(ref f) }) if f == "logitech"
+        ));
+    }
+
+    #[test]
+    fn config_list_parses() {
+        let cli = Cli::try_parse_from(["roboctl", "config", "list"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Config(ConfigCommand::List))
+        ));
+    }
+
+    #[test]
+    fn config_get_parses() {
+        let cli = Cli::try_parse_from(["roboctl", "config", "get", "default_url"]).unwrap();
+        match cli.command {
+            Some(Command::Config(ConfigCommand::Get { key })) => {
+                assert_eq!(key, "default_url");
+            }
+            _ => panic!("expected Config::Get"),
+        }
+    }
+
+    #[test]
+    fn config_set_parses() {
+        let cli = Cli::try_parse_from([
+            "roboctl",
+            "config",
+            "set",
+            "default_url",
+            "http://pi:41243",
+        ])
+        .unwrap();
+        match cli.command {
+            Some(Command::Config(ConfigCommand::Set { key, value })) => {
+                assert_eq!(key, "default_url");
+                assert_eq!(value, "http://pi:41243");
+            }
+            _ => panic!("expected Config::Set"),
+        }
+    }
+
+    #[test]
+    fn config_path_parses() {
+        let cli = Cli::try_parse_from(["roboctl", "config", "path"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Config(ConfigCommand::Path))
         ));
     }
 

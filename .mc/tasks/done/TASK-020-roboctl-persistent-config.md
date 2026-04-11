@@ -4,7 +4,7 @@ aliases:
 - TASK-020
 title: 'roboctl: persistent config (selected robot, default identity)'
 slug: roboctl-persistent-config
-status: backlog
+status: done
 priority: 3
 owner: ''
 projects: []
@@ -14,11 +14,13 @@ tags:
 - roboctl
 sprint: ''
 depends_on:
-- '[[TASK-019]]'
+- "[[TASK-019]]"
 due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 # roboctl: persistent config
 
@@ -68,3 +70,4 @@ Add subcommands `roboctl config get/set/list` for editing.
 
 - `cargo test -p roboctl` — load/save round-trip in a tempdir (override `XDG_CONFIG_HOME`).
 - Manual: `roboctl config set selected_robot http://localhost:41243`, then `roboctl status` (after TASK-021) uses it.
+%% mc-links: [[TASK-019]] %%
