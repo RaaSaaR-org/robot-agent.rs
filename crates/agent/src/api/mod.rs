@@ -21,9 +21,11 @@ use axum::{
 use robot_agent_api::types::AgentCard;
 
 use crate::clients::sidecar::{JointReadings, SidecarClient};
+use crate::clients::vla_server::VlaServerClient;
 use crate::config::Config;
 use crate::embodiment::Embodiment;
 use crate::host_metrics::HostMetrics;
+use crate::skills::SkillRegistry;
 use crate::state::{CommandLog, SafetyState, SharedState, TaskQueue};
 
 /// Axum app state. Cloned cheaply per request via the `State<AppState>`
@@ -36,12 +38,17 @@ pub struct AppState {
     pub state: SharedState,
     pub embodiment: Arc<Embodiment>,
     pub sidecar: SidecarClient,
+    /// `None` when `VLA_SERVER_URL` is unset — the daemon still serves
+    /// every non-VLA endpoint, but `/skills/execute` and
+    /// `/vla/model/switch` return 503 until the client is configured.
+    pub vla_server: Option<VlaServerClient>,
     pub host_metrics: Arc<HostMetrics>,
     pub commands: CommandLog,
     pub tasks: TaskQueue,
     pub safety_state: SafetyState,
     pub agent_card: Arc<AgentCard>,
     pub joint_readings: JointReadings,
+    pub skill_registry: SkillRegistry,
 }
 
 impl AppState {
@@ -50,6 +57,7 @@ impl AppState {
         state: SharedState,
         embodiment: Embodiment,
         sidecar: SidecarClient,
+        vla_server: Option<VlaServerClient>,
         host_metrics: HostMetrics,
     ) -> Self {
         let agent_card = agent_card::build(&config);
@@ -58,12 +66,14 @@ impl AppState {
             state,
             embodiment: Arc::new(embodiment),
             sidecar,
+            vla_server,
             host_metrics: Arc::new(host_metrics),
             commands: CommandLog::new(),
             tasks: TaskQueue::new(),
             safety_state: SafetyState::new(),
             agent_card,
             joint_readings: JointReadings::new(),
+            skill_registry: SkillRegistry::new(),
         }
     }
 }

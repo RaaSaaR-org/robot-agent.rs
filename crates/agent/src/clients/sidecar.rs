@@ -132,23 +132,6 @@ impl SidecarClient {
         self.post("/action", joints).await
     }
 
-    /// `POST /vla/start` — kick off the VLA control loop.
-    pub async fn vla_start(&self, req: &VlaStartBody) -> Result<OkResponse> {
-        self.post("/vla/start", req).await
-    }
-
-    /// `POST /vla/stop` — terminate the VLA control loop. Body is empty.
-    pub async fn vla_stop(&self) -> Result<OkResponse> {
-        self.post::<serde_json::Value, _>("/vla/stop", &serde_json::Value::Null)
-            .await
-    }
-
-    /// `GET /vla/status` — runner status (kept untyped because the running
-    /// runner returns a richer payload than the idle case).
-    pub async fn vla_status(&self) -> Result<serde_json::Value> {
-        self.get("/vla/status").await
-    }
-
     /// Internal accessor used by the polling loop test fixture.
     #[cfg(test)]
     pub(crate) fn base_url(&self) -> &Url {
@@ -250,32 +233,6 @@ pub struct SidecarActionResult {
     pub ok: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[allow(dead_code)]
-pub struct OkResponse {
-    pub ok: bool,
-}
-
-/// Body of `POST /vla/start`. Field names match the sidecar's expectations
-/// (camelCase) — see `so101_sidecar.py:348`. Will be removed when TASK-052
-/// rewires /vla/start onto the in-process skill runner.
-#[derive(Debug, Clone, Serialize, Default)]
-#[serde(rename_all = "camelCase")]
-#[allow(dead_code)]
-pub struct VlaStartBody {
-    pub instruction: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub server_url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub robot_port: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub camera_type: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub wrist_camera_index: Option<i32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hz: Option<f64>,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,60 +305,6 @@ mod tests {
         joints.insert("gripper".to_string(), 28.6);
         let r = client.send_action(&joints).await.unwrap();
         assert!(r.ok);
-    }
-
-    #[tokio::test]
-    async fn vla_start_sends_camel_case_body() {
-        let (client, server) = client().await;
-        Mock::given(method("POST"))
-            .and(path("/vla/start"))
-            .and(body_json(json!({
-                "instruction": "pick the red cube",
-                "serverUrl": "http://vla:8000",
-                "hz": 5.0
-            })))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true})))
-            .mount(&server)
-            .await;
-        let req = VlaStartBody {
-            instruction: "pick the red cube".into(),
-            server_url: Some("http://vla:8000".into()),
-            hz: Some(5.0),
-            ..Default::default()
-        };
-        let r = client.vla_start(&req).await.unwrap();
-        assert!(r.ok);
-    }
-
-    #[tokio::test]
-    async fn vla_stop_returns_ok() {
-        let (client, server) = client().await;
-        Mock::given(method("POST"))
-            .and(path("/vla/stop"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true})))
-            .mount(&server)
-            .await;
-        let r = client.vla_stop().await.unwrap();
-        assert!(r.ok);
-    }
-
-    #[tokio::test]
-    async fn vla_status_returns_value() {
-        let (client, server) = client().await;
-        Mock::given(method("GET"))
-            .and(path("/vla/status"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "active": true,
-                "instruction": "pick",
-                "step": 42,
-                "queue_size": 4,
-                "error": null
-            })))
-            .mount(&server)
-            .await;
-        let v = client.vla_status().await.unwrap();
-        assert_eq!(v["active"], true);
-        assert_eq!(v["step"], 42);
     }
 
     #[tokio::test]

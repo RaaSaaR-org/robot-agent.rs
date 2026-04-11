@@ -1,8 +1,3 @@
-// Everything under skills/ is consumed by TASK-052 when /skills/execute
-// and /vla/start get rewired onto the in-process runner. Until then, the
-// dead_code + unused_imports lints are noise.
-#![allow(dead_code, unused_imports)]
-
 //! Per-skill closed-loop machinery.
 //!
 //! Three sibling modules build the skill runner piece by piece:

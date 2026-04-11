@@ -1,8 +1,3 @@
-// Consumed by the skill runner (`crate::skills::runner`) and by the
-// `/vla/model/switch`/`/vla/model` handlers once they're rewired in
-// TASK-052. Until then the dead_code lint is noise.
-#![allow(dead_code)]
-
 //! HTTP client for `vla-server` FastAPI on port 8000.
 //!
 //! vla-server owns VLA inference: base model + optional LoRA adapters,
@@ -101,8 +96,10 @@ impl VlaServerClient {
     }
 
     /// `GET /config` — model dimensions (action_dim, chunk_size,
-    /// state_dim, expected camera names). The skill runner reads this
-    /// once at startup to validate the embodiment matches.
+    /// state_dim, expected camera names). The skill runner doesn't
+    /// call this yet; it's here for a future "validate embodiment
+    /// matches vla-server" check before a skill starts.
+    #[allow(dead_code)]
     pub async fn config(&self) -> Result<ConfigResponse> {
         self.send::<(), _>(Method::GET, "/config", None, None).await
     }

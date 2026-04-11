@@ -31,6 +31,7 @@ use tracing::info;
 
 use crate::api::{build_router, AppState};
 use crate::clients::sidecar::SidecarClient;
+use crate::clients::vla_server::VlaServerClient;
 use crate::config::Config;
 use crate::host_metrics::HostMetrics;
 use crate::state::SharedState;
@@ -60,11 +61,28 @@ async fn main() -> Result<()> {
     );
 
     let sidecar = SidecarClient::new(&config.hardware_sidecar_url)?;
+    let vla_server = match config.vla_server_url.as_deref() {
+        Some(url) => {
+            info!(url, "vla-server configured");
+            Some(VlaServerClient::new(url)?)
+        }
+        None => {
+            info!("vla-server URL not set — /skills/execute and /vla/model/switch will return 503");
+            None
+        }
+    };
     let host_metrics = HostMetrics::from_config(&config);
 
     let state = SharedState::from_config(&config);
     let port = config.port;
-    let app_state = AppState::new(config, state, embodiment, sidecar, host_metrics);
+    let app_state = AppState::new(
+        config,
+        state,
+        embodiment,
+        sidecar,
+        vla_server,
+        host_metrics,
+    );
 
     // Spawn all three singleton background loops before binding the
     // listener. Any tasks pushed during startup are picked up immediately.

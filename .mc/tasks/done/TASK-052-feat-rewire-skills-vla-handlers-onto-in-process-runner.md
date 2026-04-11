@@ -4,7 +4,7 @@ aliases:
 - TASK-052
 title: 'feat: rewire skills + vla handlers onto in-process runner'
 slug: feat-rewire-skills-vla-handlers-onto-in-process-runner
-status: backlog
+status: done
 priority: 2
 owner: ''
 projects: []
@@ -17,6 +17,8 @@ due_date: ''
 created: 2026-04-11
 updated: 2026-04-11
 ---
+
+
 
 
 # feat: rewire skills + vla handlers onto in-process runner

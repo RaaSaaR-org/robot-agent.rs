@@ -100,7 +100,7 @@ mod tests {
         let embodiment = load_so101().unwrap();
         let sidecar = SidecarClient::new(&cfg.hardware_sidecar_url).unwrap();
         let host_metrics = HostMetrics::from_config(&cfg);
-        let app_state = AppState::new(cfg, state, embodiment, sidecar, host_metrics);
+        let app_state = AppState::new(cfg, state, embodiment, sidecar, None, host_metrics);
         TestServer::new(build_router(app_state)).unwrap()
     }
 

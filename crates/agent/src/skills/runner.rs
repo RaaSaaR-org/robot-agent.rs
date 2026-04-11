@@ -36,30 +36,16 @@ pub const LOOP_PERIOD: Duration = Duration::from_millis(200);
 /// Matches TS `MAX_PREDICT_FAILURES`.
 pub const MAX_PREDICT_FAILURES: u32 = 3;
 
-/// Default max iterations when the caller doesn't specify.
-pub const DEFAULT_MAX_STEPS: u32 = 200;
-
-/// Default total timeout for a skill run when the caller doesn't specify.
-pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
-
-/// Inputs to a single skill run.
+/// Inputs to a single skill run. Callers (the `/skills/execute` and
+/// `/vla/start` handlers) build this directly — there's no `new`
+/// constructor because every field has a different source in each
+/// caller and a defaults helper would just hide that.
 #[derive(Debug, Clone)]
 pub struct SkillTask {
     pub skill_id: String,
     pub task_prompt: String,
     pub max_steps: u32,
     pub timeout: Duration,
-}
-
-impl SkillTask {
-    pub fn new(skill_id: impl Into<String>, task_prompt: impl Into<String>) -> Self {
-        Self {
-            skill_id: skill_id.into(),
-            task_prompt: task_prompt.into(),
-            max_steps: DEFAULT_MAX_STEPS,
-            timeout: DEFAULT_TIMEOUT,
-        }
-    }
 }
 
 /// Terminal states for a skill run. Maps directly to the TS
